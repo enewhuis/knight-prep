@@ -8,4 +8,4 @@ A mobile-first web app (PWA) for preparing for the Knights of Columbus Exemplifi
 - Content comes from public sources only and is paraphrased. It does not include confidential ritual text. See More → Sources in the app.
 - `tools/shots.mjs` takes mobile screenshots with Playwright and checks that progress survives a reload.
 
-Hosted on DigitalOcean App Platform as a static site. Pushing to `main` redeploys it.
+Hosted on DigitalOcean App Platform as a free static site (app `koc-knight-prep`), live at https://koc-knight-prep-kv2uu.ondigitalocean.app. It builds from this public repo by clone URL, so pushing to `main` does not redeploy on its own: click Deploy in the DigitalOcean console after you push. When you change cached files, bump CACHE in `public/sw.js`.
