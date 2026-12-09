@@ -1,0 +1,382 @@
+(function () {
+  "use strict";
+  const K = window.KOC;
+  const KEY = "koc-prep-app-v1";
+  const $view = document.getElementById("view");
+  const $sheet = document.getElementById("sheet");
+
+  // ---------- state ----------
+  const blank = () => ({ v: 1, cycle: 1, checks: {}, answers: {}, retakes: {}, scores: {}, notes: {}, asked: {}, qpos: {}, lessonStep: {}, mockStep: 0, theme: "system", startedAt: Date.now() });
+  let storageOk = true;
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      return raw ? Object.assign(blank(), JSON.parse(raw)) : blank();
+    } catch (e) { storageOk = false; return blank(); }
+  }
+  let S = load();
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = localStorage.getItem(KEY) !== null; }
+    catch (e) { storageOk = false; }
+  }
+  save();
+  if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
+
+  // ---------- helpers ----------
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const day = (n) => K.DAYS[n - 1];
+  const ck = (c, n, i) => c + ":" + n + ":" + i;
+  function isDone(c, n) { const d = day(n); for (let i = 0; i < d.checklist.length; i++) if (!S.checks[ck(c, n, i)]) return false; return true; }
+  function stats(c) {
+    let done = 0, r = 0, t = 0, k = 0;
+    for (let n = 1; n <= 7; n++) { if (isDone(c, n)) done++; const sc = S.scores[c + ":" + n]; if (sc) { r += sc.r; t += sc.t; k++; } }
+    return { done, r, t, k, pct: t ? Math.round((r / t) * 100) : null };
+  }
+  function nextDay() { for (let n = 1; n <= 7; n++) if (!isDone(S.cycle, n)) return n; return 0; }
+  function todayISO() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function daysToCeremony() { const t = new Date(todayISO() + "T00:00:00"); const c = new Date(K.CEREMONY + "T00:00:00"); return Math.round((c - t) / 86400000); }
+  function toast(msg) { const el = document.createElement("div"); el.className = "toast"; el.textContent = msg; document.body.appendChild(el); setTimeout(() => el.remove(), 1800); }
+  function sheet(html) { $sheet.innerHTML = '<div class="panel" role="dialog" aria-modal="true">' + html + "</div>"; $sheet.hidden = false; }
+  function closeSheet() { $sheet.hidden = true; $sheet.innerHTML = ""; }
+  $sheet.addEventListener("click", (e) => { if (e.target === $sheet) closeSheet(); });
+
+  // ---------- quiz engine (seeded so each cycle reshuffles) ----------
+  function rng(seed) { let a = seed >>> 0; return function () { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function shuffle(arr, rand) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+  function buildQuiz(n, cycle, retake) {
+    const rand = rng(cycle * 1009 + n * 31 + retake * 7919 + 17);
+    let pool = K.BANKS[n - 1], count = 5;
+    if (n === 6) { pool = []; for (let i = 0; i < 6; i++) pool = pool.concat(K.BANKS[i]); count = 10; }
+    return shuffle(pool, rand).slice(0, count).map((q) => { const options = shuffle([q[1], q[2], q[3], q[4]], rand); return { q: q[0], options, correct: options.indexOf(q[1]), e: q[5] }; });
+  }
+  const quizKey = (n) => S.cycle + ":" + n + ":" + (S.retakes[S.cycle + ":" + n] || 0);
+
+  // ---------- lesson cards ----------
+  function lessonCards(n) {
+    const d = day(n);
+    const cards = [{ kind: "intro" }];
+    d.reading.forEach((r, i) => cards.push({ kind: "read", i }));
+    cards.push({ kind: "practice" });
+    cards.push({ kind: "check" });
+    return cards;
+  }
+  function renderBlock(r) {
+    let h = '<div class="eyebrow">Read</div><h2>' + esc(r.h) + "</h2>";
+    (r.p || []).forEach((p) => (h += "<p>" + esc(p) + "</p>"));
+    if (r.prayers) K.PRAYERS.forEach((p) => (h += '<details class="acc"><summary>' + esc(p[0]) + "</summary><p>" + esc(p[1]) + "</p></details>"));
+    if (r.b) h += '<ul class="b">' + r.b.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>";
+    if (r.ol) h += '<ol class="n">' + r.ol.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ol>";
+    if (r.t) h += '<dl class="t">' + r.t.rows.map((row) => "<div><dt>" + esc(row[0]) + "</dt><dd>" + esc(row[1]) + "</dd></div>").join("") + "</dl>";
+    return h;
+  }
+  function noteField(nt) {
+    return '<label class="f" for="nt-' + nt.id + '">' + esc(nt.label) + '</label><textarea id="nt-' + nt.id + '" data-note="' + nt.id + '" placeholder="' + esc(nt.ph) + '">' + esc(S.notes[nt.id] || "") + "</textarea>";
+  }
+  function checklistHTML(n) {
+    const d = day(n);
+    return d.checklist.map((item, i) => {
+      const k = ck(S.cycle, n, i);
+      return '<label class="check"><input type="checkbox" data-check="' + k + '"' + (S.checks[k] ? " checked" : "") + "><span>" + esc(item) + (i === d.checklist.length - 1 ? ' <span class="muted small">(ticks itself when you finish the quiz)</span>' : "") + "</span></label>";
+    }).join("");
+  }
+
+  // ---------- views ----------
+  function ring(done) {
+    const r = 46, c = 2 * Math.PI * r, off = c * (1 - done / 7);
+    return '<svg class="ring" viewBox="0 0 112 112" aria-label="' + done + ' of 7 days done"><circle class="track" cx="56" cy="56" r="' + r + '"/><circle class="val" cx="56" cy="56" r="' + r + '" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/><text x="56" y="58" font-size="26">' + done + '/7</text><text x="56" y="78" font-size="12" opacity=".8">days</text></svg>';
+  }
+
+  function vToday() {
+    const st = stats(S.cycle), nd = nextDay(), dt = daysToCeremony();
+    const now = new Date();
+    const dateLabel = now.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+    const countdown = dt > 1 ? dt + " days until your Exemplification" : dt === 1 ? "Your Exemplification is tomorrow evening" : dt === 0 ? "Today is your Exemplification" : "You have been exemplified. Welcome, brother.";
+    const sched = K.SCHEDULE.find((s) => s[0] === todayISO());
+    let h = '<div class="muted small" style="margin-top:6px">' + esc(dateLabel) + "</div><h1>" + esc(countdown) + "</h1>";
+    h += '<div class="card hero" style="margin-top:14px"><div class="row">' + ring(st.done) + '<div class="grow"><div class="eyebrow">Cycle ' + S.cycle + '</div><div class="stats"><div class="stat"><b>' + st.k + '/7</b>quizzes</div><div class="stat"><b>' + (st.pct == null ? "–" : st.pct + "%") + "</b>average</div></div></div></div></div>";
+    if (dt === 0) {
+      h += '<div class="card"><div class="eyebrow">Tonight</div><h2>Open your Night-of card</h2><p class="muted">Time, place, what to wear, what you say. Everything in one screen.</p><a class="btn primary" href="#night">Open Night-of card</a></div>';
+    }
+    if (nd) {
+      const d = day(nd), cards = lessonCards(nd), step = S.lessonStep[S.cycle + ":" + nd] || 0;
+      const lessonFinished = step >= cards.length - 1;
+      const quizDone = !!S.scores[S.cycle + ":" + nd];
+      let label = "Start lesson", href = "#lesson/" + nd;
+      if (step > 0 && !lessonFinished) label = "Continue · card " + (step + 1) + " of " + cards.length;
+      if (lessonFinished && !quizDone) { label = "Take the Day " + nd + " quiz"; href = "#quiz/" + nd; }
+      if (lessonFinished && quizDone) { label = "Finish the Day " + nd + " checklist"; href = "#lesson/" + nd; }
+      h += '<div class="card"><div class="eyebrow">Up next · Day ' + nd + " · " + esc(d.minutes) + "</div><h2>" + esc(d.title) + '</h2><p class="muted">' + esc(d.goal) + '</p><a class="btn primary" href="' + href + '">' + esc(label) + "</a></div>";
+    } else {
+      h += '<div class="card"><div class="eyebrow">Cycle ' + S.cycle + ' complete</div><h2>Run it again</h2><p class="muted">Start the next cycle for reshuffled quizzes. Your notes stay.</p><button class="btn primary" data-act="newcycle">Start cycle ' + (S.cycle + 1) + "</button></div>";
+    }
+    if (sched) h += '<div class="card"><div class="eyebrow">Today’s suggested pace</div><h3>' + esc(sched[2]) + '</h3><p class="muted" style="margin:0">' + esc(sched[3]) + '</p><a href="#more/calendar" class="small">See the whole week</a></div>';
+    const asked = Object.values(S.asked).filter(Boolean).length, askTotal = K.ASK.reduce((a, g) => a + g.q.length, 0);
+    h += '<div class="tiles"><a class="tile" href="#night"><span class="ic">🌙</span><b>Night-of card</b></a><a class="tile" href="#mock"><span class="ic">🚶</span><b>Mock walkthrough</b></a><a class="tile" href="#more/prayers"><span class="ic">📿</span><b>Prayers</b></a><a class="tile" href="#more/ask"><span class="ic">❓</span><b>Ask council · ' + asked + "/" + askTotal + "</b></a></div>";
+    h += '<div class="callout small"><b>The short version:</b> nothing to memorize. Sign the Roll, listen, break a fiber, say “I do” four times with your right hand raised, receive a rosary and pin, pray along.</div>';
+    if (!storageOk) h += '<p class="small" style="color:var(--bad)">This browser is blocking storage, so progress will not be kept. Open the app in Safari or Chrome (not a private window).</p>';
+    return h;
+  }
+
+  function vPlan() {
+    const st = stats(S.cycle), nd = nextDay();
+    let h = '<h1>Your plan</h1><p class="muted">Cycle ' + S.cycle + " · " + st.done + " of 7 days done" + (st.pct != null ? " · quiz average " + st.pct + "%" : "") + "</p>";
+    h += '<div class="card" style="padding:6px 14px"><ul class="list">';
+    K.DAYS.forEach((d) => {
+      const done = isDone(S.cycle, d.n), sc = S.scores[S.cycle + ":" + d.n];
+      h += '<li><a class="item" href="#lesson/' + d.n + '"><span class="dot' + (done ? " done" : d.n === nd ? " next" : "") + '">' + (done ? "✓" : d.n) + '</span><span class="grow"><b>' + esc(d.title) + '</b><br><span class="muted small">Day ' + d.n + " · " + esc(d.minutes) + "</span></span>" + (sc ? '<span class="badge' + (sc.r / sc.t >= 0.8 ? " ok" : "") + '">' + sc.r + "/" + sc.t + "</span>" : "") + '<span class="chev">›</span></a></li>';
+    });
+    h += "</ul></div>";
+    h += '<button class="btn" data-act="newcycle">Start cycle ' + (S.cycle + 1) + '</button><p class="small muted" style="margin-top:8px">Starting a new cycle clears the day checklists and reshuffles every quiz. History and notes are kept.</p>';
+    h += '<div style="height:10px"></div><a class="btn ghost" href="#more/calendar">Calendar to Dec 15</a><div style="height:10px"></div><a class="btn ghost" href="#more/progress">Cycle history</a>';
+    return h;
+  }
+
+  function vLesson(n, stepParam) {
+    const d = day(n), cards = lessonCards(n), sk = S.cycle + ":" + n;
+    let step = stepParam != null ? stepParam : (S.lessonStep[sk] || 0);
+    if (step >= cards.length) step = cards.length - 1;
+    S.lessonStep[sk] = Math.max(S.lessonStep[sk] || 0, step);
+    // reaching the practice card means the readings were read
+    if (cards[step].kind === "practice" || cards[step].kind === "check") S.checks[ck(S.cycle, n, 0)] = true;
+    save();
+    const c = cards[step];
+    let h = '<div class="topbar"><a class="iconbtn" href="#plan" aria-label="Close">✕</a><div class="grow"><div class="eyebrow">Day ' + n + " · card " + (step + 1) + " of " + cards.length + '</div><div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(d.title) + "</div></div></div>";
+    h += '<div class="progress">' + cards.map((_, i) => '<span class="' + (i <= step ? "on" : "") + '"></span>').join("") + "</div>";
+    h += '<div class="stage" data-swipe="lesson" data-n="' + n + '" data-step="' + step + '"><div class="card">';
+    if (c.kind === "intro") {
+      h += '<div class="eyebrow">Day ' + n + " · " + esc(d.minutes) + "</div><h1 style=\"font-size:26px\">" + esc(d.title) + "</h1><p>" + esc(d.goal) + '</p><h3 style="margin-top:14px">Three things to take away</h3><ol class="n">' + d.takeaways.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ol>";
+    } else if (c.kind === "read") {
+      h += renderBlock(d.reading[c.i]);
+    } else if (c.kind === "practice") {
+      h += '<div class="eyebrow">Practice</div><h2>' + esc(d.practiceTitle) + "</h2><p>" + esc(d.practiceIntro) + '</p><ol class="n">' + d.practice.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ol>";
+      if (d.timer) h += '<div class="timer" id="timer">' + d.timer + 's</div><button class="btn dark" data-act="timer" data-sec="' + d.timer + '">Start ' + d.timer + "-second timer</button>";
+      if (d.mock) h += '<a class="btn dark" href="#mock">Open the mock walkthrough</a>';
+      h += d.notes.map(noteField).join("");
+      h += '<p class="small muted" style="margin-top:8px">Notes save as you type.</p>';
+    } else {
+      h += '<div class="eyebrow">Wrap up · cycle ' + S.cycle + '</div><h2>Day ' + n + " checklist</h2>" + checklistHTML(n);
+      if (isDone(S.cycle, n)) h += '<div class="feedback ok"><b>Day ' + n + " complete</b>Nice work.</div>";
+    }
+    h += "</div></div>";
+    const last = step === cards.length - 1;
+    const quizDone = !!S.scores[S.cycle + ":" + n];
+    let nextBtn;
+    if (!last) nextBtn = '<a class="btn primary" href="#lesson/' + n + "/" + (step + 1) + '">Next</a>';
+    else if (!quizDone) nextBtn = '<a class="btn primary" href="#quiz/' + n + '">Take the quiz</a>';
+    else if (n < 7) nextBtn = '<a class="btn primary" href="#lesson/' + (n + 1) + '/0">Day ' + (n + 1) + " →</a>";
+    else nextBtn = '<a class="btn primary" href="#today">Done</a>';
+    h += '<div class="flowfoot">' + (step > 0 ? '<a class="btn back" href="#lesson/' + n + "/" + (step - 1) + '">Back</a>' : "") + nextBtn + "</div>";
+    return h;
+  }
+
+  function vQuiz(nParam) {
+    const n = nParam || nextDay() || 6;
+    const key = quizKey(n), quiz = buildQuiz(n, S.cycle, S.retakes[S.cycle + ":" + n] || 0);
+    let pos = S.qpos[key] || 0;
+    let h = '<div class="topbar"><div class="grow"><div class="eyebrow">Quiz · cycle ' + S.cycle + '</div><h2 style="margin:0">Day ' + n + ": " + esc(day(n).title) + "</h2></div></div>";
+    h += '<div class="chips" role="tablist">' + K.DAYS.map((d) => '<a class="chip' + (d.n === n ? " on" : "") + (S.scores[S.cycle + ":" + d.n] ? " done" : "") + '" href="#quiz/' + d.n + '" style="text-decoration:none;display:inline-flex;align-items:center">' + d.n + "</a>").join("") + "</div>";
+    if (pos >= quiz.length) {
+      const sc = S.scores[S.cycle + ":" + n] || { r: 0, t: quiz.length };
+      const pct = Math.round((sc.r / sc.t) * 100);
+      h += '<div class="card" style="text-align:center"><div class="eyebrow">Result</div><div class="bigscore">' + sc.r + "/" + sc.t + '</div><p class="muted">' + pct + "% · " + (pct >= 80 ? "Solid. You know this day." : "Review the explanations below, then retake.") + "</p></div>";
+      h += '<div class="card"><h3>Review</h3>' + quiz.map((q, i) => { const a = S.answers[key + ":" + i]; const ok = a === q.correct; return '<div class="check" style="cursor:default"><span class="dot ' + (ok ? "done" : "") + '" style="' + (ok ? "" : "background:var(--bad);color:#fff") + '">' + (ok ? "✓" : "✗") + '</span><span><b>' + esc(q.q) + '</b><br><span class="small">' + esc(q.options[q.correct]) + "</span></span></div>"; }).join("") + "</div>";
+      h += '<div class="btnrow"><button class="btn" data-act="retake" data-n="' + n + '">Retake (new questions)</button></div><div style="height:10px"></div>';
+      h += n < 7 ? '<a class="btn primary" href="#lesson/' + n + "/" + (lessonCards(n).length - 1) + '">Back to Day ' + n + " checklist</a>" : '<a class="btn primary" href="#today">Back to Today</a>';
+      return h;
+    }
+    const q = quiz[pos], a = S.answers[key + ":" + pos];
+    h += '<div class="progress">' + quiz.map((_, i) => '<span class="' + (i < pos || (i === pos && a !== undefined) ? "on" : "") + '"></span>').join("") + "</div>";
+    h += '<div class="card"><div class="eyebrow">Question ' + (pos + 1) + " of " + quiz.length + '</div><h2 style="font-size:20px">' + esc(q.q) + "</h2></div>";
+    h += q.options.map((o, i) => { let cls = "opt"; if (a !== undefined) { if (i === q.correct) cls += " right"; else if (i === a) cls += " wrong"; } return '<button class="' + cls + '" data-act="answer" data-n="' + n + '" data-q="' + pos + '" data-o="' + i + '"' + (a !== undefined ? " disabled" : "") + ">" + esc(o) + "</button>"; }).join("");
+    if (a !== undefined) {
+      const ok = a === q.correct;
+      h += '<div class="feedback ' + (ok ? "ok" : "bad") + '"><b>' + (ok ? "Correct" : "Not quite") + "</b>" + esc(q.e) + "</div>";
+      h += '<button class="btn primary" data-act="qnext" data-n="' + n + '">' + (pos === quiz.length - 1 ? "See result" : "Next question") + "</button>";
+    }
+    return h;
+  }
+
+  function vNight() {
+    let h = '<div class="eyebrow" style="margin-top:8px">Tue Dec 15, 2026 · evening</div><h1>Night-of card</h1><p class="muted">Everything for the evening on one screen. Fill in the four fields once your proposer answers. They save as you type.</p>';
+    h += '<div class="card">' + K.NIGHT_FIELDS.map((f) => '<label class="f" for="nt-' + f.id + '">' + esc(f.label) + '</label><input type="text" id="nt-' + f.id + '" data-note="' + f.id + '" placeholder="' + esc(f.ph) + '" value="' + esc(S.notes[f.id] || "") + '">').join("") + "</div>";
+    h += '<div class="card"><h2>The card</h2>' + K.CARD.map((r) => '<div class="kv"><b>' + esc(r[0]) + "</b><span>" + esc(r[1]) + "</span></div>").join("") + "</div>";
+    h += '<div class="card"><h2>The four promises in brief</h2><p class="muted small">Stand, right hand raised, answer “I do” to each.</p><ol class="n">' + K.PROMISES.map((p) => "<li>" + esc(p) + "</li>").join("") + "</ol></div>";
+    h += '<div class="card"><h2>If you blank</h2><ul class="b"><li>There is nothing to recite. The team leads each step.</li><li>Watch the Warden. Do what the men beside you do.</li><li>A calm “I do” is all that is asked.</li></ul></div>';
+    const intention = S.notes.intention;
+    if (intention) h += '<div class="card"><h2>Your silent intention</h2><p>' + esc(intention) + "</p></div>";
+    h += '<a class="btn dark" href="#mock">Run the mock walkthrough</a>';
+    return h;
+  }
+
+  function vMock() {
+    const i = Math.min(S.mockStep || 0, K.MOCK.length - 1), m = K.MOCK[i];
+    const pose = { walk: "🚶", sign: "✍️", stand: "🧍", sit: "🪑", hand: "✋" }[m.pose] || "•";
+    let h = '<div class="topbar"><a class="iconbtn" href="#today" aria-label="Close">✕</a><div class="grow"><div class="eyebrow">Mock walkthrough</div><div class="small muted">Stage ' + (i + 1) + " of " + K.MOCK.length + "</div></div></div>";
+    h += '<div class="progress">' + K.MOCK.map((_, j) => '<span class="' + (j <= i ? "on" : "") + '"></span>').join("") + "</div>";
+    h += '<div class="stage" data-swipe="mock"><div class="card"><div class="pose" aria-hidden="true">' + pose + "</div><h2>" + esc(m.t) + '</h2><p class="muted">' + esc(m.h) + '</p><div class="callout"><b>What you do</b><br>' + esc(m.y) + "</div></div></div>";
+    if (i === K.MOCK.length - 1) h += '<p class="small muted">Your council may add local touches, but official rules say no ceremonial element may be added or removed, so this is what to expect.</p>';
+    h += '<div class="flowfoot">' + (i > 0 ? '<button class="btn back" data-act="mock" data-d="-1">Back</button>' : "") + (i < K.MOCK.length - 1 ? '<button class="btn primary" data-act="mock" data-d="1">Next stage</button>' : '<button class="btn primary" data-act="mockdone">Finish walkthrough</button>') + "</div>";
+    return h;
+  }
+
+  function vMore(sub) {
+    if (sub === "glossary") {
+      return backbar("Glossary") + '<input type="search" id="gsearch" placeholder="Search terms, e.g. Warden" aria-label="Search glossary"><div style="height:12px"></div><div class="card" style="padding:6px 16px" id="glist">' + glossList("") + "</div>";
+    }
+    if (sub === "ask") {
+      let h = backbar("Ask your council") + '<p class="muted">Only your proposer or council can answer these. Tick each once you have the answer.</p>';
+      K.ASK.forEach((g, gi) => { h += '<div class="card"><h2>' + esc(g.h) + "</h2>" + g.q.map((q, qi) => { const k = gi + ":" + qi; return '<label class="check"><input type="checkbox" data-ask="' + k + '"' + (S.asked[k] ? " checked" : "") + "><span>" + esc(q) + "</span></label>"; }).join("") + "</div>"; });
+      h += '<button class="btn" data-act="shareask">Copy questions to send</button>';
+      return h;
+    }
+    if (sub === "sources") {
+      return backbar("Sources") + '<p class="muted">Official Knights of Columbus documents unless noted. This is an independent study aid, not an official product of the Order. Ceremony content is paraphrased from public materials.</p><div class="card" style="padding:6px 16px"><ul class="list">' + K.SOURCES.map((s) => '<li><a class="item" href="' + esc(s[2]) + '" target="_blank" rel="noopener"><span class="grow"><b>' + esc(s[0]) + '</b><br><span class="muted small">' + esc(s[1]) + '</span></span><span class="chev">↗</span></a></li>').join("") + "</ul></div>";
+    }
+    if (sub === "prayers") {
+      return backbar("Prayers") + '<p class="muted">Nothing must be recited, but the evening opens and closes in prayer and you receive a rosary.</p><div class="card">' + K.PRAYERS.map((p) => "<h3>" + esc(p[0]) + "</h3><p>" + esc(p[1]) + "</p>").join("") + '</div><div class="card">' + renderBlock(day(6).reading[2]).replace('<div class="eyebrow">Read</div>', "") + "</div>";
+    }
+    if (sub === "calendar") {
+      const t = todayISO();
+      return backbar("Calendar to Dec 15") + '<p class="muted">One full cycle is about three hours, so you can finish about three cycles by Monday evening. Day 7 is a rehearsal in practice cycles.</p><div class="card" style="padding:6px 14px"><ul class="list">' + K.SCHEDULE.map((s) => '<li class="' + (s[0] === t ? "today-row" : "") + '" style="border-radius:10px"><div class="item" style="cursor:default"><span class="dot' + (s[0] < t ? " done" : s[0] === t ? " next" : "") + '">' + s[1].split(" ")[2] + '</span><span class="grow"><b>' + esc(s[1]) + (s[0] === t ? " · today" : "") + "</b><br>" + esc(s[2]) + '<br><span class="muted small">' + esc(s[3]) + "</span></span></div></li>").join("") + "</ul></div>";
+    }
+    if (sub === "progress") {
+      let rows = "";
+      for (let c = 1; c <= S.cycle; c++) { const st = stats(c); rows += '<li><div class="item" style="cursor:default"><span class="dot' + (st.done === 7 ? " done" : "") + '">' + c + '</span><span class="grow"><b>Cycle ' + c + (c === S.cycle ? " (current)" : "") + '</b><br><span class="muted small">' + st.done + "/7 days · " + st.k + "/7 quizzes</span></span><span class=\"badge" + (st.pct >= 80 ? " ok" : "") + '">' + (st.pct == null ? "–" : st.pct + "%") + "</span></div></li>"; }
+      return backbar("Progress & history") + '<div class="card" style="padding:6px 14px"><ul class="list">' + rows + '</ul></div><button class="btn" data-act="newcycle">Start cycle ' + (S.cycle + 1) + '</button><div style="height:24px"></div><div class="card"><h3>Saved on this device</h3><p class="small muted">' + (storageOk ? "Progress, notes and Night-of fields are stored in this browser’s local storage. They stay on this phone and are not sent anywhere. Clearing website data or using a different browser starts fresh." : "Storage is blocked in this browser, so progress will not be kept.") + '</p><button class="btn" data-act="export">Copy a backup</button><div style="height:10px"></div><button class="btn" data-act="import">Restore from backup</button><div style="height:10px"></div><button class="btn danger" data-act="reset">Reset everything</button></div>';
+    }
+    if (sub === "install") {
+      return backbar("Install on your phone") + '<div class="card"><h2>iPhone (Safari)</h2><ol class="n"><li>Open this page in Safari.</li><li>Tap the Share button (square with an arrow).</li><li>Scroll and tap “Add to Home Screen”, then “Add”.</li><li>Open Knight Prep from your home screen. It works offline after the first visit.</li></ol></div><div class="card"><h2>Android (Chrome)</h2><ol class="n"><li>Open this page in Chrome.</li><li>Tap “Install app” if a banner appears, or the ⋮ menu → “Add to Home screen” / “Install app”.</li><li>Open Knight Prep from your home screen.</li></ol></div><p class="small muted">Progress lives in the browser you install from. On iPhone, the home-screen app keeps its own storage separate from Safari, so start using the installed app and stick with it.</p>' + (deferredPrompt ? '<button class="btn primary" data-act="install">Install now</button>' : "");
+    }
+    // menu
+    const asked = Object.values(S.asked).filter(Boolean).length, askTotal = K.ASK.reduce((a, g) => a + g.q.length, 0);
+    const items = [
+      ["#more/calendar", "📅", "Calendar to Dec 15", ""],
+      ["#more/progress", "📈", "Progress & history", "Cycle " + S.cycle],
+      ["#mock", "🚶", "Mock walkthrough", ""],
+      ["#more/prayers", "📿", "Prayers", ""],
+      ["#more/glossary", "📖", "Glossary", K.GLOSSARY.length + " terms"],
+      ["#more/ask", "❓", "Ask your council", asked + "/" + askTotal],
+      ["#more/sources", "🔗", "Sources", ""],
+      ["#more/install", "📲", "Install on your phone", ""]
+    ];
+    let h = '<h1>More</h1><div class="card" style="padding:6px 14px"><ul class="list">' + items.map((it) => '<li><a class="item" href="' + it[0] + '"><span style="font-size:22px;width:30px;text-align:center">' + it[1] + '</span><span class="grow"><b>' + esc(it[2]) + "</b></span>" + (it[3] ? '<span class="badge">' + esc(it[3]) + "</span>" : "") + '<span class="chev">›</span></a></li>').join("") + "</ul></div>";
+    h += '<div class="card"><h3>Appearance</h3><div class="seg" role="radiogroup">' + ["system", "light", "dark"].map((t) => '<button data-act="theme" data-t="' + t + '" class="' + (S.theme === t ? "on" : "") + '">' + t[0].toUpperCase() + t.slice(1) + "</button>").join("") + "</div></div>";
+    h += '<p class="small muted">Independent study aid built from public Knights of Columbus materials. Confirm local details with your council.</p>';
+    return h;
+  }
+  function backbar(title) { return '<div class="topbar"><a class="iconbtn" href="#more" aria-label="Back">‹</a><h2 style="margin:0">' + esc(title) + "</h2></div>"; }
+  function glossList(f) {
+    f = f.trim().toLowerCase();
+    const rows = K.GLOSSARY.filter((g) => !f || g[0].toLowerCase().includes(f) || g[1].toLowerCase().includes(f));
+    if (!rows.length) return '<p class="muted" style="padding:12px 0">No match.</p>';
+    return '<dl class="t">' + rows.map((g) => "<div><dt>" + esc(g[0]) + "</dt><dd>" + esc(g[1]) + "</dd></div>").join("") + "</dl>";
+  }
+
+  // ---------- router ----------
+  let lastRoute = "";
+  function route() {
+    const hash = (location.hash || "#today").slice(1);
+    const parts = hash.split("/");
+    let html = "", tab = parts[0];
+    if (parts[0] === "lesson") { html = vLesson(+parts[1] || 1, parts[2] != null ? +parts[2] : null); tab = "plan"; }
+    else if (parts[0] === "quiz") html = vQuiz(parts[1] ? +parts[1] : 0);
+    else if (parts[0] === "plan") html = vPlan();
+    else if (parts[0] === "night") html = vNight();
+    else if (parts[0] === "mock") { html = vMock(); tab = "today"; }
+    else if (parts[0] === "more") html = vMore(parts[1]);
+    else { html = vToday(); tab = "today"; }
+    $view.innerHTML = html;
+    document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === tab));
+    if (hash !== lastRoute) { window.scrollTo(0, 0); lastRoute = hash; }
+    const gs = document.getElementById("gsearch");
+    if (gs) gs.addEventListener("input", () => { document.getElementById("glist").innerHTML = glossList(gs.value); });
+  }
+  window.addEventListener("hashchange", route);
+
+  // ---------- events ----------
+  let saveTimer;
+  document.addEventListener("input", (e) => {
+    const t = e.target;
+    if (t.dataset && t.dataset.note) { S.notes[t.dataset.note] = t.value; clearTimeout(saveTimer); saveTimer = setTimeout(save, 250); }
+  });
+  document.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.dataset.check) { S.checks[t.dataset.check] = t.checked; save(); route(); }
+    if (t.dataset.ask) { S.asked[t.dataset.ask] = t.checked; save(); }
+  });
+  let timerInt;
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === "answer") {
+      const n = +b.dataset.n, qi = +b.dataset.q, oi = +b.dataset.o, key = quizKey(n);
+      if (S.answers[key + ":" + qi] !== undefined) return;
+      S.answers[key + ":" + qi] = oi;
+      const quiz = buildQuiz(n, S.cycle, S.retakes[S.cycle + ":" + n] || 0);
+      let all = true, r = 0;
+      quiz.forEach((q, i) => { const a = S.answers[key + ":" + i]; if (a === undefined) all = false; else if (a === q.correct) r++; });
+      if (all) { S.scores[S.cycle + ":" + n] = { r, t: quiz.length }; S.checks[ck(S.cycle, n, day(n).checklist.length - 1)] = true; }
+      if (navigator.vibrate) navigator.vibrate(oi === quiz[qi].correct ? 15 : [30, 40, 30]);
+      save(); route();
+    } else if (act === "qnext") {
+      const key = quizKey(+b.dataset.n); S.qpos[key] = (S.qpos[key] || 0) + 1; save(); route();
+    } else if (act === "retake") {
+      const n = +b.dataset.n; S.retakes[S.cycle + ":" + n] = (S.retakes[S.cycle + ":" + n] || 0) + 1; save(); route();
+    } else if (act === "newcycle") {
+      sheet("<h2>Start cycle " + (S.cycle + 1) + '?</h2><p class="muted">Day checklists reset and every quiz reshuffles. Earlier cycles stay in your history and your notes are kept.</p><button class="btn primary" data-act="newcycle-yes">Start cycle ' + (S.cycle + 1) + '</button><button class="btn ghost" data-act="close">Keep going</button>');
+    } else if (act === "newcycle-yes") {
+      S.cycle += 1; S.mockStep = 0; save(); closeSheet(); toast("Cycle " + S.cycle + " started"); location.hash = "#today"; route();
+    } else if (act === "reset") {
+      sheet('<h2>Reset everything?</h2><p class="muted">This clears every cycle, quiz result, note and the Night-of fields on this device. It cannot be undone.</p><button class="btn danger" data-act="reset-yes">Reset all</button><button class="btn ghost" data-act="close">Keep my progress</button>');
+    } else if (act === "reset-yes") {
+      const theme = S.theme; S = blank(); S.theme = theme; save(); closeSheet(); toast("Progress reset"); location.hash = "#today"; route();
+    } else if (act === "close") { closeSheet(); }
+    else if (act === "mock") { S.mockStep = Math.max(0, Math.min(K.MOCK.length - 1, (S.mockStep || 0) + +b.dataset.d)); save(); route(); }
+    else if (act === "mockdone") { S.checks[ck(S.cycle, 6, 1)] = true; S.mockStep = 0; save(); toast("Walkthrough complete"); location.hash = "#lesson/6"; }
+    else if (act === "theme") { S.theme = b.dataset.t; save(); applyTheme(); route(); }
+    else if (act === "timer") {
+      let s = +b.dataset.sec; const el = document.getElementById("timer"); clearInterval(timerInt); b.textContent = "Running…";
+      timerInt = setInterval(() => { s--; if (el) el.textContent = s + "s"; if (s <= 0) { clearInterval(timerInt); if (el) el.textContent = "Time!"; b.textContent = "Run again"; if (navigator.vibrate) navigator.vibrate(200); } }, 1000);
+    } else if (act === "export") {
+      copy(JSON.stringify(S)).then(() => toast("Backup copied"));
+    } else if (act === "import") {
+      sheet('<h2>Restore from backup</h2><textarea id="imp" placeholder="Paste the backup text"></textarea><button class="btn primary" data-act="import-yes">Restore</button><button class="btn ghost" data-act="close">Cancel</button>');
+    } else if (act === "import-yes") {
+      try { const v = JSON.parse(document.getElementById("imp").value); S = Object.assign(blank(), v); save(); closeSheet(); applyTheme(); toast("Restored"); route(); } catch (err) { toast("That text is not a valid backup"); }
+    } else if (act === "shareask") {
+      const text = "Questions about my Exemplification:\n" + K.ASK.map((g) => g.h + ":\n" + g.q.map((q) => "• " + q).join("\n")).join("\n\n");
+      if (navigator.share) navigator.share({ text }).catch(() => {}); else copy(text).then(() => toast("Questions copied"));
+    } else if (act === "install" && deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
+  });
+  function copy(text) { if (navigator.clipboard) return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text)); fallbackCopy(text); return Promise.resolve(); }
+  function fallbackCopy(text) { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e) {} ta.remove(); }
+
+  // swipe between cards
+  let sx = 0, sy = 0;
+  document.addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    const st = e.target.closest && e.target.closest("[data-swipe]");
+    if (!st || e.target.closest("textarea,input,button,a,details")) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const dir = dx < 0 ? 1 : -1;
+    if (st.dataset.swipe === "lesson") {
+      const n = +st.dataset.n, step = +st.dataset.step + dir, max = lessonCards(n).length - 1;
+      if (step >= 0 && step <= max) location.hash = "#lesson/" + n + "/" + step;
+    } else if (st.dataset.swipe === "mock") {
+      S.mockStep = Math.max(0, Math.min(K.MOCK.length - 1, (S.mockStep || 0) + dir)); save(); route();
+    }
+  }, { passive: true });
+
+  // theme
+  function applyTheme() { if (S.theme === "system") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", S.theme); }
+  applyTheme();
+
+  // PWA
+  let deferredPrompt = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; });
+  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+
+  route();
+})();
