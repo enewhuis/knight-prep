@@ -197,7 +197,7 @@
           "You attend the Exemplification and sign the Constitutional Roll.",
           "The Financial Secretary files your paperwork and issues your membership card."] },
         { h: "Online or council membership", p: [
-          "Online members pay $30 per year (as of the Order’s FAQ) and belong to their state division, not a local council. To join a council they transfer through a Form 100, the admission process and the Exemplification. The Order calls council membership the best way to experience the Knights.",
+          "Online membership is regularly $30 a year, though promotions or state codes may make the first year free (your council can confirm the current offer). Online members belong to their state division, not a local council. To join a council they transfer through a Form 100, the admission process and the Exemplification. The Order calls council membership the best way to experience the Knights.",
           "The Order’s FAQ page still mentions the “First Degree” in that process. The Exemplification of Charity, Unity and Fraternity is the current ceremony."] },
         { h: "Money", b: [
           "Dues vary by council, state and Supreme assessments. They can be paid before the ceremony or during onboarding.",
@@ -248,7 +248,7 @@
           "Presiding Officer: the master of ceremonies.",
           "Chaplain or another priest: leads the prayers (if none, the presiding officer does).",
           "Three presenters: the lessons on Charity, Unity and Fraternity.",
-          "Investing Officer: the Grand Knight or highest-ranking officer, who presents the rosary and pin."] },
+          "Investing Officer: preferably the Grand Knight, accompanied by the highest-ranking officer present, who presents the rosary and pin."] },
         { h: "Council meetings", p: ["Meetings are business meetings with a Chaplain’s message and a Good of the Order segment. The Warden checks membership cards at the door. Meetings are traditionally open to members, with guests only on approval. Schedules, places, and customs vary by council, so ask."] },
         { h: "After the ceremony", b: [
           "The Financial Secretary delivers your card. New members’ cards can take a little time because there is no member number yet.",

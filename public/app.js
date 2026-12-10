@@ -19,6 +19,30 @@
     try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = localStorage.getItem(KEY) !== null; }
     catch (e) { storageOk = false; }
   }
+  // ---------- misses ("Review my misses") ----------
+  // S.misses: { [question text]: { wrong, right, open } } across all cycles, retakes and review rounds.
+  // A question is "open" while its most recent answer was wrong; a later correct answer clears it.
+  const ALLQ = {}; K.BANKS.forEach((b) => b.forEach((q) => { ALLQ[q[0]] = q; }));
+  function recordMiss(text, ok) {
+    if (!S.misses) S.misses = {};
+    const m = S.misses[text] || (S.misses[text] = { wrong: 0, right: 0, open: false });
+    if (ok) { m.right++; m.open = false; } else { m.wrong++; m.open = true; }
+  }
+  // Rebuild the miss list from answers saved before this feature existed (daily quizzes only, in cycle/day/retake order).
+  function backfillMisses() {
+    S.misses = {}; S.missesBackfilled = true;
+    const groups = {};
+    Object.keys(S.answers || {}).forEach((k) => { const p = k.split(":"); if (p.length !== 4 || p.some((x) => !/^\d+$/.test(x))) return; (groups[p.slice(0, 3).join(":")] = groups[p.slice(0, 3).join(":")] || []).push(k); });
+    const order = Object.keys(groups).sort((a, b) => { const x = a.split(":").map(Number), y = b.split(":").map(Number); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
+    order.forEach((g) => {
+      const [c, n, r] = g.split(":").map(Number);
+      const quiz = buildQuiz(n, c, r);
+      groups[g].sort((a, b) => +a.split(":")[3] - +b.split(":")[3]).forEach((k) => { const q = quiz[+k.split(":")[3]]; if (q) recordMiss(q.q, S.answers[k] === q.correct); });
+    });
+  }
+  function openMisses() { return Object.keys(S.misses || {}).filter((t) => S.misses[t].open && ALLQ[t]); }
+  if (!S.missesBackfilled) { backfillMisses(); save(); }
+
   save();
   if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
 
@@ -111,7 +135,7 @@
     }
     if (sched) h += '<div class="card"><div class="eyebrow">Today’s suggested pace</div><h3>' + esc(sched[2]) + '</h3><p class="muted" style="margin:0">' + esc(sched[3]) + '</p><a href="#more/calendar" class="small">See the whole week</a></div>';
     const asked = Object.values(S.asked).filter(Boolean).length, askTotal = K.ASK.reduce((a, g) => a + g.q.length, 0);
-    h += '<div class="tiles"><a class="tile" href="#night"><span class="ic">🌙</span><b>Night-of card</b></a><a class="tile" href="#mock"><span class="ic">🚶</span><b>Mock walkthrough</b></a><a class="tile" href="#more/prayers"><span class="ic">📿</span><b>Prayers</b></a><a class="tile" href="#more/ask"><span class="ic">❓</span><b>Ask council · ' + asked + "/" + askTotal + "</b></a></div>";
+    h += '<div class="tiles"><a class="tile" href="#night"><span class="ic">🌙</span><b>Night-of card</b></a><a class="tile" href="#mock"><span class="ic">🚶</span><b>Mock walkthrough</b></a><a class="tile" href="#more/prayers"><span class="ic">📿</span><b>Prayers</b></a><a class="tile" href="#more/ask"><span class="ic">❓</span><b>Ask council · ' + asked + "/" + askTotal + '</b></a><a class="tile" href="#review"><span class="ic">🔁</span><b>Review my misses' + (openMisses().length ? " · " + openMisses().length : "") + "</b></a></div>";
     h += '<div class="callout small"><b>The short version:</b> nothing to memorize. Sign the Roll, listen, break a fiber, say “I do” four times with your right hand raised, receive a rosary and pin, pray along.</div>';
     if (!storageOk) h += '<p class="small" style="color:var(--bad)">This browser is blocking storage, so progress will not be kept. Open the app in Safari or Chrome (not a private window).</p>';
     return h;
@@ -174,7 +198,7 @@
     const key = quizKey(n), quiz = buildQuiz(n, S.cycle, S.retakes[S.cycle + ":" + n] || 0);
     let pos = S.qpos[key] || 0;
     let h = '<div class="topbar"><div class="grow"><div class="eyebrow">Quiz · cycle ' + S.cycle + '</div><h2 style="margin:0">Day ' + n + ": " + esc(day(n).title) + "</h2></div></div>";
-    h += '<div class="chips" role="tablist">' + K.DAYS.map((d) => '<a class="chip' + (d.n === n ? " on" : "") + (S.scores[S.cycle + ":" + d.n] ? " done" : "") + '" href="#quiz/' + d.n + '" style="text-decoration:none;display:inline-flex;align-items:center">' + d.n + "</a>").join("") + "</div>";
+    h += '<div class="chips" role="tablist">' + K.DAYS.map((d) => '<a class="chip' + (d.n === n ? " on" : "") + (S.scores[S.cycle + ":" + d.n] ? " done" : "") + '" href="#quiz/' + d.n + '" style="text-decoration:none;display:inline-flex;align-items:center">' + d.n + "</a>").join("") + "</div>" + reviewLinkHTML();
     if (pos >= quiz.length) {
       const sc = S.scores[S.cycle + ":" + n] || { r: 0, t: quiz.length };
       const pct = Math.round((sc.r / sc.t) * 100);
@@ -194,6 +218,58 @@
       h += '<button class="btn primary" data-act="qnext" data-n="' + n + '">' + (pos === quiz.length - 1 ? "See result" : "Next question") + "</button>";
     }
     return h;
+  }
+
+  // ---------- review my misses ----------
+  function reviewRound() { return S.review || { id: 0, items: [], pos: 0, answers: {} }; }
+  function buildReview() {
+    const R = reviewRound(), rand = rng(R.id * 104729 + 7);
+    return R.items.filter((t) => ALLQ[t]).map((t) => { const q = ALLQ[t]; const options = shuffle([q[1], q[2], q[3], q[4]], rand); return { q: q[0], options, correct: options.indexOf(q[1]), e: q[5] }; });
+  }
+  function startReviewRound() {
+    const items = shuffle(openMisses(), Math.random);
+    S.review = { id: (S.review ? S.review.id : 0) + 1, items, pos: 0, answers: {} };
+    save();
+  }
+  function vReview() {
+    const open = openMisses(), R = reviewRound(), quiz = buildReview();
+    let h = '<div class="topbar"><a class="iconbtn" href="#quiz" aria-label="Back to quizzes">‹</a><div class="grow"><div class="eyebrow">Quiz</div><h2 style="margin:0">Review my misses</h2></div></div>';
+    if (!R.items.length) {
+      if (!open.length) {
+        const everMissed = Object.keys(S.misses || {}).some((t) => S.misses[t].wrong > 0 && ALLQ[t]);
+        h += '<div class="card"><h3>' + (everMissed ? "Nothing left to review" : "No missed questions yet") + '</h3><p class="muted" style="margin:0">' + (everMissed ? "You have since answered every question you missed correctly. Nice work." : "When you get a quiz question wrong, it is saved here so you can practice it again. Questions you later answer correctly drop off the list.") + '</p></div><a class="btn" href="#quiz">Go to the quizzes</a>';
+      } else {
+        h += '<div class="card"><div class="eyebrow">To review</div><div class="bigscore">' + open.length + '</div><p class="muted">' + (open.length === 1 ? "question you missed and haven’t" : "questions you missed and haven’t") + ' answered correctly since.</p><button class="btn primary" data-act="review-start">Start review</button></div>';
+        h += missListHTML(open);
+      }
+      return h;
+    }
+    const pos = R.pos;
+    if (pos >= quiz.length) {
+      let r = 0; quiz.forEach((q, i) => { if (R.answers[i] === q.correct) r++; });
+      h += '<div class="card" style="text-align:center"><div class="eyebrow">Review result</div><div class="bigscore">' + r + "/" + quiz.length + '</div><p class="muted">' + (open.length ? open.length + (open.length === 1 ? " question still" : " questions still") + " to review." : "All cleared. You answered every missed question correctly.") + "</p></div>";
+      h += '<div class="card"><h3>Review</h3>' + quiz.map((q, i) => { const ok = R.answers[i] === q.correct; return '<div class="check" style="cursor:default"><span class="dot ' + (ok ? "done" : "") + '" style="' + (ok ? "" : "background:var(--bad);color:#fff") + '">' + (ok ? "✓" : "✗") + '</span><span><b>' + esc(q.q) + '</b><br><span class="small">' + esc(q.options[q.correct]) + "</span></span></div>"; }).join("") + "</div>";
+      if (open.length) h += '<button class="btn primary" data-act="review-start">Review the remaining ' + open.length + "</button><div style=\"height:10px\"></div>";
+      h += '<a class="btn" href="#today">Back to Today</a>';
+      return h;
+    }
+    const q = quiz[pos], a = R.answers[pos];
+    h += '<div class="progress">' + quiz.map((_, i) => '<span class="' + (i < pos || (i === pos && a !== undefined) ? "on" : "") + '"></span>').join("") + "</div>";
+    h += '<div class="card"><div class="eyebrow">Question ' + (pos + 1) + " of " + quiz.length + '</div><h2 style="font-size:20px">' + esc(q.q) + "</h2></div>";
+    h += q.options.map((o, i) => { let cls = "opt"; if (a !== undefined) { if (i === q.correct) cls += " right"; else if (i === a) cls += " wrong"; } return '<button class="' + cls + '" data-act="ranswer" data-q="' + pos + '" data-o="' + i + '"' + (a !== undefined ? " disabled" : "") + ">" + esc(o) + "</button>"; }).join("");
+    if (a !== undefined) {
+      const ok = a === q.correct;
+      h += '<div class="feedback ' + (ok ? "ok" : "bad") + '"><b>' + (ok ? "Correct" : "Not quite") + "</b>" + esc(q.e) + "</div>";
+      h += '<button class="btn primary" data-act="rnext">' + (pos === quiz.length - 1 ? "See result" : "Next question") + "</button>";
+    }
+    return h;
+  }
+  function reviewLinkHTML() {
+    const n = openMisses().length;
+    return '<a class="item reviewlink" href="#review"><span class="dot">🔁</span><span class="grow"><b>Review my misses</b><br><span class="muted small">' + (n ? n + (n === 1 ? " missed question" : " missed questions") + " to practice" : "Questions you miss are saved here") + '</span></span><span class="chev">›</span></a>';
+  }
+  function missListHTML(open) {
+    return '<div class="card"><h3>Saved misses</h3>' + open.map((t) => { const m = S.misses[t]; return '<div class="check" style="cursor:default"><span class="dot" style="background:var(--bad);color:#fff">✗</span><span><b>' + esc(t) + '</b><br><span class="small muted">Missed ' + m.wrong + (m.wrong === 1 ? " time" : " times") + "</span></span></div>"; }).join("") + "</div>";
   }
 
   function vNight() {
@@ -280,6 +356,7 @@
     let html = "", tab = parts[0];
     if (parts[0] === "lesson") { html = vLesson(+parts[1] || 1, parts[2] != null ? +parts[2] : null); tab = "plan"; }
     else if (parts[0] === "quiz") html = vQuiz(parts[1] ? +parts[1] : 0);
+    else if (parts[0] === "review") { html = vReview(); tab = "quiz"; }
     else if (parts[0] === "plan") html = vPlan();
     else if (parts[0] === "night") html = vNight();
     else if (parts[0] === "mock") { html = vMock(); tab = "today"; }
@@ -314,6 +391,7 @@
       if (S.answers[key + ":" + qi] !== undefined) return;
       S.answers[key + ":" + qi] = oi;
       const quiz = buildQuiz(n, S.cycle, S.retakes[S.cycle + ":" + n] || 0);
+      if (quiz[qi]) recordMiss(quiz[qi].q, oi === quiz[qi].correct);
       let all = true, r = 0;
       quiz.forEach((q, i) => { const a = S.answers[key + ":" + i]; if (a === undefined) all = false; else if (a === q.correct) r++; });
       if (all) { S.scores[S.cycle + ":" + n] = { r, t: quiz.length }; S.checks[ck(S.cycle, n, day(n).checklist.length - 1)] = true; }
@@ -321,6 +399,18 @@
       save(); route();
     } else if (act === "qnext") {
       const key = quizKey(+b.dataset.n); S.qpos[key] = (S.qpos[key] || 0) + 1; save(); route();
+    } else if (act === "ranswer") {
+      const qi = +b.dataset.q, oi = +b.dataset.o, R = S.review;
+      if (!R || R.answers[qi] !== undefined) return;
+      const quiz = buildReview(); if (!quiz[qi]) return;
+      R.answers[qi] = oi;
+      recordMiss(quiz[qi].q, oi === quiz[qi].correct);
+      if (navigator.vibrate) navigator.vibrate(oi === quiz[qi].correct ? 15 : [30, 40, 30]);
+      save(); route();
+    } else if (act === "rnext") {
+      if (S.review) { S.review.pos++; save(); } route();
+    } else if (act === "review-start") {
+      startReviewRound(); route();
     } else if (act === "retake") {
       const n = +b.dataset.n; S.retakes[S.cycle + ":" + n] = (S.retakes[S.cycle + ":" + n] || 0) + 1; save(); route();
     } else if (act === "newcycle") {
