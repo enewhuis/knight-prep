@@ -264,7 +264,7 @@
         "Say it aloud three times, then shake an imaginary hand."],
       timer: 20,
       notes: [{ id: "intro", label: "My 20-second introduction", ph: "I’m Eric… my parish is… I was invited by…" }],
-      checklist: ["Read the readings and officers table", "Wrote and said my introduction aloud", "Noted which program I might volunteer for", "Quiz finished"]
+      checklist: ["Read the readings and officers table", "Wrote and said my introduction aloud", "Looked back at the Faith in Action program I picked on Day 3", "Quiz finished"]
     },
     {
       n: 6, title: "Review and mock walkthrough", minutes: "30 min",
