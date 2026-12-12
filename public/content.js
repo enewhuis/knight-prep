@@ -46,7 +46,7 @@
     ["Who presides over council meetings and is the council’s chief executive?", "The Grand Knight", "The Chaplain", "The Treasurer", "The Warden", "The Grand Knight sets council goals, presides at meetings, appoints directors and committees, and is responsible for the council’s ceremonial team."],
     ["Who acts as the council’s parliamentarian?", "The Advocate", "The Warden", "The Lecturer", "The Recorder", "The Advocate should know Robert’s Rules of Order and the council’s by-laws."],
     ["Who is the council’s spiritual adviser?", "The Chaplain, a priest", "The Grand Knight", "The Field Agent", "The District Deputy", "The Chaplain serves the council and its families, usually giving a message at the start of meetings."],
-    ["What is the “Good of the Order” part of a meeting?", "An educational, spiritual or entertaining segment, often led by the Lecturer", "A vote on new members only", "The dues-collection time", "A prayer for deceased members only", "The Lecturer provides brief programs or reflections during the business meeting for the Good of the Order."],
+    ["What is the “Good of the Order” part of a meeting?", "An educational, spiritual or entertaining segment, often led by the Lecturer", "A vote on new members only", "The dues-collection time", "A prayer for deceased members only", "The Lecturer provides brief programs or reflections during the business meeting for the Good of the Order. From July 2027 the Lecturer is optional."],
     ["Who normally presents the rosary and lapel pin?", "The Investing Officer, preferably the Grand Knight with the highest-ranking officer present", "The Chaplain only", "Your proposer", "The Field Agent", "The Order’s FAQ says the preferred investing officer is the Grand Knight accompanied by the highest-ranking officer present."],
     ["When do new members usually receive their membership card?", "After the ceremony, from the Financial Secretary, and it may take time", "It is mailed before the ceremony", "At the door, before signing the Roll", "Never; cards are not issued", "New members do not yet have a member number on the night, so cards take a little time. Ask your Financial Secretary."]
   ];
@@ -241,7 +241,8 @@
           ["Advocate", "Parliamentarian; seeks legal help when needed"],
           ["Warden", "Council property, sets up the chamber, guards the door, guides candidates"],
           ["Lecturer", "Good of the Order programs and reflections"],
-          ["Trustees", "Oversee council finances and audits"]] } },
+          ["Trustees", "Oversee council finances and audits"],
+          ["From July 2027", "For the 2027–2028 fraternal year, councils elect one Trustee, and the Lecturer is no longer a required office, though a council may still appoint one. The Membership, Program and Evangelization & Faith Formation Directors are appointed, and the Financial Secretary is elected each year."]] } },
         { h: "Who you will meet on the night", b: [
           "Financial Secretary and Field Agent: greet you, register you, assist with the Roll.",
           "Warden: escorts you to your seat and later forward.",
@@ -404,7 +405,7 @@
     ["Good of the Order", "The part of a council meeting devoted to education, reflection or fellowship."],
     ["Grand Knight", "The council’s chief officer who presides over meetings."],
     ["Investing Officer", "The officer, preferably the Grand Knight, who gives each candidate a rosary and pin."],
-    ["Lecturer", "The officer who leads Good of the Order programs."],
+    ["Lecturer", "The officer who leads Good of the Order programs. From July 2027, an optional appointment."],
     ["Online Member", "A member who joined online and belongs to a state division until he transfers to a local council."],
     ["Patriotism", "The fourth principle, associated with the Fourth Degree."],
     ["Practical Catholic", "A Catholic who accepts the Church’s teaching authority, aspires to live by her precepts and is in good standing."],
