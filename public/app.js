@@ -118,9 +118,8 @@
     const sched = K.SCHEDULE.find((s) => s[0] === todayISO());
     let h = '<div class="muted small" style="margin-top:6px">' + esc(dateLabel) + "</div><h1>" + esc(countdown) + "</h1>";
     h += '<div class="card hero" style="margin-top:14px"><div class="row">' + ring(st.done) + '<div class="grow"><div class="eyebrow">Cycle ' + S.cycle + '</div><div class="stats"><div class="stat"><b>' + st.k + '/7</b>quizzes</div><div class="stat"><b>' + (st.pct == null ? "–" : st.pct + "%") + "</b>average</div></div></div></div></div>";
-    if (dt === 0) {
-      h += '<div class="card"><div class="eyebrow">Tonight</div><h2>Open your Night-of card</h2><p class="muted">Time, place, what to wear, what you say. Everything in one screen.</p><a class="btn primary" href="#night">Open Night-of card</a></div>';
-    }
+    // The lesson / cycle card. On the two days before the ceremony (dt 2, 1) it is demoted to a smaller secondary card.
+    let lessonCard = "", secondaryLesson = "";
     if (nd) {
       const d = day(nd), cards = lessonCards(nd), step = S.lessonStep[S.cycle + ":" + nd] || 0;
       const lessonFinished = step >= cards.length - 1;
@@ -129,10 +128,33 @@
       if (step > 0 && !lessonFinished) label = "Continue · card " + (step + 1) + " of " + cards.length;
       if (lessonFinished && !quizDone) { label = "Take the Day " + nd + " quiz"; href = "#quiz/" + nd; }
       if (lessonFinished && quizDone) { label = "Finish the Day " + nd + " checklist"; href = "#lesson/" + nd; }
-      h += '<div class="card"><div class="eyebrow">Up next · Day ' + nd + " · " + esc(d.minutes) + "</div><h2>" + esc(d.title) + '</h2><p class="muted">' + esc(d.goal) + '</p><a class="btn primary" href="' + href + '">' + esc(label) + "</a></div>";
+      lessonCard = '<div class="card"><div class="eyebrow">Up next · Day ' + nd + " · " + esc(d.minutes) + "</div><h2>" + esc(d.title) + '</h2><p class="muted">' + esc(d.goal) + '</p><a class="btn primary" href="' + href + '">' + esc(label) + "</a></div>";
+      secondaryLesson = '<div class="card" style="padding:12px 16px"><div class="row"><div class="grow"><div class="eyebrow">Lessons · Day ' + nd + '</div><b>' + esc(d.title) + '</b></div><a class="btn" style="width:auto;min-height:44px;padding:8px 14px;font-size:15px" href="' + href + '">' + esc(label) + "</a></div></div>";
     } else {
-      h += '<div class="card"><div class="eyebrow">Cycle ' + S.cycle + ' complete</div><h2>Run it again</h2><p class="muted">Start the next cycle for reshuffled quizzes. Your notes stay.</p><button class="btn primary" data-act="newcycle">Start cycle ' + (S.cycle + 1) + "</button></div>";
+      lessonCard = '<div class="card"><div class="eyebrow">Cycle ' + S.cycle + ' complete</div><h2>Run it again</h2><p class="muted">Start the next cycle for reshuffled quizzes. Your notes stay.</p><button class="btn primary" data-act="newcycle">Start cycle ' + (S.cycle + 1) + "</button></div>";
+      secondaryLesson = '<div class="card" style="padding:12px 16px"><div class="row"><div class="grow"><div class="eyebrow">Lessons · Cycle ' + S.cycle + ' complete</div><b>Run it again</b></div><button class="btn" style="width:auto;min-height:44px;padding:8px 14px;font-size:15px" data-act="newcycle">Start cycle ' + (S.cycle + 1) + "</button></div></div>";
     }
+    // Night-of details still blank, in the last two days and on the day itself.
+    const missing = K.NIGHT_FIELDS.filter((f) => !String(S.notes[f.id] || "").trim());
+    if (dt >= 0 && dt <= 2 && missing.length) {
+      h += '<a class="card" href="#night" style="display:block;color:inherit;text-decoration:none;border-left:4px solid var(--gold)"><div class="row"><div class="grow"><b>' + missing.length + " of " + K.NIGHT_FIELDS.length + ' night-of details missing</b><br><span class="muted small">' + (dt === 0 ? "Fill them in before tonight" : "Ask your proposer today") + ": " + esc(missing.map((f) => f.label).join(", ")) + '</span></div><span class="chev" style="color:var(--muted);font-size:22px">›</span></div></a>';
+    }
+    if (dt < 0) {
+      h += '<div class="card"><div class="eyebrow">After your Exemplification</div><h2>Your first steps as a Knight</h2><ol class="n"><li>Get your membership card from the Financial Secretary. It can take a little time.</li><li>Find out when the next council meeting is, and plan to attend.</li><li>Try one Faith in Action event within 30 days.</li></ol><a class="btn" href="#plan">Review the lessons</a></div>';
+      h += '<div class="card"><div class="eyebrow">Debrief</div><h3>How did it go?</h3><p class="muted small">A private note for yourself, saved on this phone and included in your backup.</p>' + noteField({ id: "debrief", label: "What matched the app? What surprised you? How long did it take?", ph: "Jot down what you remember while it is fresh" }) + '<p class="small muted" style="margin:8px 0 0">Notes save as you type.</p></div>';
+    } else if (dt === 2) {
+      h += '<div class="card"><div class="eyebrow">Today’s focus · ' + esc(sched ? sched[2] : "Mock walkthrough") + '</div><h2>Run the mock walkthrough</h2><p class="muted">Do each action physically: stand when it says stand, raise your hand, say “I do” aloud.</p><a class="btn primary" href="#mock">Run the mock walkthrough</a></div>';
+      h += secondaryLesson;
+    } else if (dt === 1) {
+      h += '<div class="card"><div class="eyebrow">Today’s focus · ' + esc(sched ? sched[2] : "Night-of card") + '</div><h2>Read your Night-of card aloud</h2><p class="muted">Read it start to finish. Lay out clothes, and confirm time and place.</p><a class="btn primary" href="#night">Read your Night-of card aloud</a></div>';
+      h += secondaryLesson;
+    } else {
+      if (dt === 0) {
+        h += '<div class="card"><div class="eyebrow">Tonight</div><h2>Open your Night-of card</h2><p class="muted">Time, place, what to wear, what you say. Everything in one screen.</p><a class="btn primary" href="#night">Open Night-of card</a></div>';
+      }
+      h += lessonCard;
+    }
+
     if (sched) h += '<div class="card"><div class="eyebrow">Today’s suggested pace</div><h3>' + esc(sched[2]) + '</h3><p class="muted" style="margin:0">' + esc(sched[3]) + '</p><a href="#more/calendar" class="small">See the whole week</a></div>';
     const asked = Object.values(S.asked).filter(Boolean).length, askTotal = K.ASK.reduce((a, g) => a + g.q.length, 0);
     h += '<div class="tiles"><a class="tile" href="#night"><span class="ic">🌙</span><b>Night-of card</b></a><a class="tile" href="#mock"><span class="ic">🚶</span><b>Mock walkthrough</b></a><a class="tile" href="#more/prayers"><span class="ic">📿</span><b>Prayers</b></a><a class="tile" href="#more/ask"><span class="ic">❓</span><b>Ask council · ' + asked + "/" + askTotal + '</b></a><a class="tile" href="#review"><span class="ic">🔁</span><b>Review my misses' + (openMisses().length ? " · " + openMisses().length : "") + "</b></a></div>";
