@@ -158,7 +158,7 @@
     if (sched) h += '<div class="card"><div class="eyebrow">Today’s suggested pace</div><h3>' + esc(sched[2]) + '</h3><p class="muted" style="margin:0">' + esc(sched[3]) + '</p><a href="#more/calendar" class="small">See the whole week</a></div>';
     const asked = Object.values(S.asked).filter(Boolean).length, askTotal = K.ASK.reduce((a, g) => a + g.q.length, 0);
     h += '<div class="tiles"><a class="tile" href="#night"><span class="ic">🌙</span><b>Night-of card</b></a><a class="tile" href="#mock"><span class="ic">🚶</span><b>Mock walkthrough</b></a><a class="tile" href="#more/prayers"><span class="ic">📿</span><b>Prayers</b></a><a class="tile" href="#more/ask"><span class="ic">❓</span><b>Ask council · ' + asked + "/" + askTotal + '</b></a><a class="tile" href="#review"><span class="ic">🔁</span><b>Review my misses' + (openMisses().length ? " · " + openMisses().length : "") + "</b></a></div>";
-    h += '<div class="callout small"><b>The short version:</b> nothing to memorize. Sign the Roll, listen, break a fiber, say “I do” four times with your right hand raised, receive a rosary and pin, pray along.</div>';
+    h += '<div class="callout small"><b>The short version:</b> the script gives you nothing to recite. Sign the Roll, listen, break a fiber, say “I do” four times with your right hand raised, receive a rosary and pin, pray along.</div>';
     if (!storageOk) h += '<p class="small" style="color:var(--bad)">This browser is blocking storage, so progress will not be kept. Open the app in Safari or Chrome (not a private window).</p>';
     return h;
   }

@@ -75,7 +75,7 @@
       takeaways: [
         "You must be a man 18 or older and a practical Catholic in union with the Holy See. Nothing else is required.",
         "The Exemplification of Charity, Unity and Fraternity is one ceremony of about 30 minutes that replaced the three older degrees.",
-        "Nothing is secret and nothing must be memorized. You sign a roll, listen, break a fiber, say “I do” to four promises and receive a rosary and pin."
+        "Nothing is secret, and the ceremony script gives candidates nothing to recite. You sign a roll, listen, break a fiber, say “I do” to four promises and receive a rosary and pin."
       ],
       reading: [
         { h: "What the Knights of Columbus are", p: [
@@ -92,7 +92,7 @@
           "Raise your right hand and answer “I do” to four promises.",
           "Receive a rosary and a lapel pin, then join the closing prayer."] },
         { h: "What is not asked of you", p: [
-          "The published ceremony materials ask nothing to be memorized by candidates and set no test. The Order’s own FAQ says presenters may read the script. A Grand Knight describing the event informally calls it “no surprises, no ordeal, no tests.” Details can differ by council, so confirm yours with your proposer.",
+          "The ceremony script gives candidates nothing to recite and sets no test. The script itself says team members may read it rather than present from memory. A Grand Knight describing the event informally calls it “no surprises, no ordeal, no tests.” Details can differ by council, so confirm yours with your proposer.",
           "The real preparation is understanding what you are promising, so that your “I do” is meant. That is what these seven days are for."] }
       ],
       practiceTitle: "Your reason and your logistics",
@@ -309,7 +309,7 @@
       n: 7, title: "Exemplification day", minutes: "20 min, then the evening",
       goal: "Arrive calm and prepared, follow the evening, and know what to do afterwards.",
       takeaways: [
-        "Nothing to memorize: follow the Warden, answer “I do,” and enjoy it.",
+        "The script gives you nothing to recite: follow the Warden, answer “I do,” and enjoy it.",
         "Dress neatly, arrive early, silence your phone, bring what your council asked for.",
         "Afterwards: thank the team, ask about your card and first meeting, and stay for the reception."],
       reading: [
