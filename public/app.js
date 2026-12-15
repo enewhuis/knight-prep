@@ -151,6 +151,9 @@
     } else {
       if (dt === 0) {
         h += '<div class="card"><div class="eyebrow">Tonight</div><h2>Open your Night-of card</h2><p class="muted">Time, place, what to wear, what you say. Everything in one screen.</p><a class="btn primary" href="#night">Open Night-of card</a></div>';
+        // Same debrief note (id "debrief") as the day after, so tonight's note is still there tomorrow.
+        // The "After your Exemplification" checklist stays hidden until the day after.
+        h += '<div class="card"><div class="eyebrow">Debrief</div><h3>How did it go?</h3><p class="muted">Back home tonight? Jot down how it went.</p><p class="muted small">A private note for yourself, saved on this phone and included in your backup.</p>' + noteField({ id: "debrief", label: "What matched the app? What surprised you? How long did it take?", ph: "Jot down what you remember while it is fresh" }) + '<p class="small muted" style="margin:8px 0 0">Notes save as you type.</p></div>';
       }
       h += lessonCard;
     }
