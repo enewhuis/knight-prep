@@ -200,6 +200,7 @@
       h += '<div class="eyebrow">Practice</div><h2>' + esc(d.practiceTitle) + "</h2><p>" + esc(d.practiceIntro) + '</p><ol class="n">' + d.practice.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ol>";
       if (d.timer) h += '<div class="timer" id="timer">' + d.timer + 's</div><button class="btn dark" data-act="timer" data-sec="' + d.timer + '">Start ' + d.timer + "-second timer</button>";
       if (d.mock) h += '<a class="btn dark" href="#mock">Open the mock walkthrough</a>';
+      if (d.mock) h += videoLink();
       h += d.notes.map(noteField).join("");
       h += '<p class="small muted" style="margin-top:8px">Notes save as you type.</p>';
     } else {
@@ -297,6 +298,12 @@
     return '<div class="card"><h3>Saved misses</h3>' + open.map((t) => { const m = S.misses[t]; return '<div class="check" style="cursor:default"><span class="dot" style="background:var(--bad);color:#fff">✗</span><span><b>' + esc(t) + '</b><br><span class="small muted">Missed ' + m.wrong + (m.wrong === 1 ? " time" : " times") + "</span></span></div>"; }).join("") + "</div>";
   }
 
+  // Recommended watch: the Order's own video, embedded on kofc.org Fraternal Operations ("Download Video").
+  const VIDEO_URL = "https://players.brightcove.net/802593642001/BF7mrlFFAd_default/index.html?videoId=6149067799001";
+  function videoLink() {
+    return '<p class="small" style="margin-top:14px">Recommended watch: <a href="' + VIDEO_URL + '" target="_blank" rel="noopener">the Order’s own video of the Exemplification of Charity, Unity and Fraternity ↗</a></p>';
+  }
+
   function vNight() {
     let h = '<div class="eyebrow" style="margin-top:8px">Tue Dec 15, 2026 · evening</div><h1>Night-of card</h1><p class="muted">Everything for the evening on one screen. Fill in the four fields once your proposer answers. They save as you type.</p>';
     h += '<div class="card">' + K.NIGHT_FIELDS.map((f) => '<label class="f" for="nt-' + f.id + '">' + esc(f.label) + '</label><input type="text" id="nt-' + f.id + '" data-note="' + f.id + '" placeholder="' + esc(f.ph) + '" value="' + esc(S.notes[f.id] || "") + '">').join("") + "</div>";
@@ -306,6 +313,7 @@
     const intention = S.notes.intention;
     if (intention) h += '<div class="card"><h2>Your silent intention</h2><p>' + esc(intention) + "</p></div>";
     h += '<a class="btn dark" href="#mock">Run the mock walkthrough</a>';
+    h += videoLink();
     return h;
   }
 

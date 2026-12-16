@@ -442,6 +442,7 @@
   ];
 
   const SOURCES = [
+    ["Video: Exemplification of Charity, Unity and Fraternity (the Order’s own video, from kofc.org Fraternal Operations)", "kofc.org", "https://players.brightcove.net/802593642001/BF7mrlFFAd_default/index.html?videoId=6149067799001"],
     ["FAQ: Exemplification of Charity, Unity and Fraternity (Ceremonials Dept.)", "kofc.org", "https://files.kofc.org/download/assets/FAQ+Exemplification+Of+Charity+Unity+And+Fraternity+9-3-2020.pdf/93fd6682bbff11f0b320c26c190718e2"],
     ["Application process FAQ", "kofc.org", "https://www.kofc.org/who-we-are/frequently-asked-questions/"],
     ["Our Founder: Blessed Michael McGivney", "kofc.org", "https://www.kofc.org/who-we-are/our-founder/"],
