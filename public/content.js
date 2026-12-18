@@ -446,10 +446,9 @@
     ["FAQ: Exemplification of Charity, Unity and Fraternity (Ceremonials Dept.)", "kofc.org", "https://files.kofc.org/download/assets/FAQ+Exemplification+Of+Charity+Unity+And+Fraternity+9-3-2020.pdf/93fd6682bbff11f0b320c26c190718e2"],
     ["Application process FAQ", "kofc.org", "https://www.kofc.org/who-we-are/frequently-asked-questions/"],
     ["Our Founder: Blessed Michael McGivney", "kofc.org", "https://www.kofc.org/who-we-are/our-founder/"],
-    ["Our History", "kofc.org", "https://www.kofc.org/en/who-we-are/our-history/index.html"],
+    ["Our History", "kofc.org", "https://www.kofc.org/who-we-are/our-history/"],
     ["Faith in Action programs", "kofc.org", "https://www.kofc.org/what-we-do/programs/"],
     ["Council officer roles and responsibilities", "kofc.org", "https://www.kofc.org/resources/college-councils/resources/council-officer-roles/"],
-    ["Who’s who in your council", "kofc.org", "https://www.kofc.org/en/news-room/knightline/special-edition/week-of-july-27/whos-who-in-your-council.html"],
     ["Fraternal Excellence Guide (officer duties)", "kofc.org", "https://files.kofc.org/download/assets/Fraternal+Excellence+Guide+2025/0f957ba8932a11f0bf6e9a7a904fa67f"],
     ["Chaplain’s Handbook (qualifications for membership)", "kofc.org", "https://files.kofc.org/download/assets/Chaplains+Handbook/b8379d5aa61b11f0bf6ed6ae616db90f"],
     ["Laws and Rules Governing the Fourth Degree", "kofc.org", "https://files.kofc.org/download/assets/Laws+And+Rules+Governing+The+Fourth+Degree/9bfd6a90adf811f0a4d542598250f84a"],
@@ -460,15 +459,15 @@
   ];
 
   // date in YYYY-MM-DD local
-  const SCHEDULE = [
-    ["2026-12-08", "Tue Dec 8", "Research and setup", "Message your proposer the council questions"],
-    ["2026-12-09", "Wed Dec 9", "Cycle 1 · Days 1–4", "Go slow; read every card"],
-    ["2026-12-10", "Thu Dec 10", "Cycle 1 · Days 5–7", "Day 7 is a rehearsal this time"],
-    ["2026-12-11", "Fri Dec 11", "Cycle 2 · all 7 days", "Quizzes reshuffle; aim for 80% or better. Fill in the Night-of card"],
-    ["2026-12-12", "Sat Dec 12", "Cycle 3 · quick pass", "Skim readings, retake every quiz"],
-    ["2026-12-13", "Sun Dec 13", "Mass + mock walkthrough", "Run Day 6’s walkthrough aloud"],
-    ["2026-12-14", "Mon Dec 14", "Night-of card aloud", "Lay out clothes; confirm time and place"],
-    ["2026-12-15", "Tue Dec 15", "Exemplification", "Day 7 for real, in the evening"]
+  // Suggested pace relative to the Exemplification date (offset in days before it).
+  const PACE = [
+    [-6, "Cycle 1 · Days 1–4", "Go slow; read every card"],
+    [-5, "Cycle 1 · Days 5–7", "Day 7 is a rehearsal this time"],
+    [-4, "Cycle 2 · all 7 days", "Quizzes reshuffle; aim for 80% or better. Fill in the Night-of card"],
+    [-3, "Cycle 3 · quick pass", "Skim readings, retake every quiz"],
+    [-2, "Mock walkthrough", "Run Day 6’s walkthrough aloud"],
+    [-1, "Night-of card aloud", "Lay out clothes; confirm time and place"],
+    [0, "Exemplification", "Day 7 for real, in the evening"]
   ];
 
   const NIGHT_FIELDS = [
@@ -498,5 +497,5 @@
     "Obey the laws, rules and lawful authority of the Order"
   ];
 
-  window.KOC = { BANKS, DAYS, PRAYERS, MOCK, GLOSSARY, ASK, SOURCES, SCHEDULE, NIGHT_FIELDS, CARD, PROMISES, CEREMONY: "2026-12-15" };
+  window.KOC = { BANKS, DAYS, PRAYERS, MOCK, GLOSSARY, ASK, SOURCES, PACE, NIGHT_FIELDS, CARD, PROMISES };
 })();

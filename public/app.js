@@ -58,7 +58,7 @@
   }
   function nextDay() { for (let n = 1; n <= 7; n++) if (!isDone(S.cycle, n)) return n; return 0; }
   function todayISO() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-  function daysToCeremony() { const t = new Date(todayISO() + "T00:00:00"); const c = new Date(K.CEREMONY + "T00:00:00"); return Math.round((c - t) / 86400000); }
+  function daysToCeremony() { if (!S.ceremony || !/^\d{4}-\d{2}-\d{2}$/.test(S.ceremony)) return null; const t = new Date(todayISO() + "T12:00:00"); const c = new Date(S.ceremony + "T12:00:00"); return Math.round((c - t) / 86400000); }
   function toast(msg) { const el = document.createElement("div"); el.className = "toast"; el.textContent = msg; document.body.appendChild(el); setTimeout(() => el.remove(), 1800); }
   function sheet(html) { $sheet.innerHTML = '<div class="panel" role="dialog" aria-modal="true">' + html + "</div>"; $sheet.hidden = false; }
   function closeSheet() { $sheet.hidden = true; $sheet.innerHTML = ""; }
@@ -110,14 +110,25 @@
     return '<svg class="ring" viewBox="0 0 112 112" aria-label="' + done + ' of 7 days done"><circle class="track" cx="56" cy="56" r="' + r + '"/><circle class="val" cx="56" cy="56" r="' + r + '" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/><text x="56" y="58" font-size="26">' + done + '/7</text><text x="56" y="78" font-size="12" opacity=".8">days</text></svg>';
   }
 
+  function fmtDate(iso, opts) { return new Date(iso + "T12:00:00").toLocaleDateString(undefined, opts || { weekday: "long", month: "long", day: "numeric", year: "numeric" }); }
+  function isoPlus(iso, n) { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function dateCardHTML(compact) {
+    return '<div class="card" style="border-left:4px solid var(--gold)"><div class="eyebrow">' + (S.ceremony ? "Your Exemplification date" : "Start here") + "</div><h2>" + (S.ceremony ? esc(fmtDate(S.ceremony)) : "When is your Exemplification?") + '</h2>' + (compact ? "" : '<p class="muted">' + (S.ceremony ? "Change it if your council moves the date." : "Enter the date your council or proposer gave you. The 7-day countdown and suggested pace follow it. No date yet? Use the lessons anyway and set it later.") + "</p>") + '<label class="f" for="cdate">Exemplification date</label><input type="date" id="cdate" value="' + esc(S.ceremony || "") + '" min="2024-01-01" max="2035-12-31"><div style="height:10px"></div><button class="btn primary" data-act="setdate">' + (S.ceremony ? "Update date" : "Save date") + "</button>" + (S.ceremony ? '<div style="height:8px"></div><button class="btn ghost" data-act="cleardate">Clear date</button>' : "") + "</div>";
+  }
+
   function vToday() {
     const st = stats(S.cycle), nd = nextDay(), dt = daysToCeremony();
     const now = new Date();
     const dateLabel = now.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
-    const countdown = dt > 1 ? dt + " days until your Exemplification" : dt === 1 ? "Your Exemplification is tomorrow evening" : dt === 0 ? "Today is your Exemplification" : "You have been exemplified. Welcome, brother.";
-    const sched = K.SCHEDULE.find((s) => s[0] === todayISO());
+    let countdown;
+    if (dt == null) countdown = "Prepare for your Exemplification";
+    else if (dt > 1) countdown = dt + " days until your Exemplification";
+    else if (dt === 1) countdown = "Your Exemplification is tomorrow evening";
+    else if (dt === 0) countdown = "Today is your Exemplification";
+    else countdown = "You have been exemplified. Welcome, brother.";
+    const sched = dt == null ? null : (K.PACE.find((p) => p[0] === -dt) || null);
     let h = '<div class="muted small" style="margin-top:6px">' + esc(dateLabel) + "</div><h1>" + esc(countdown) + "</h1>";
-    h += '<div class="card hero" style="margin-top:14px"><div class="row">' + ring(st.done) + '<div class="grow"><div class="eyebrow">Cycle ' + S.cycle + '</div><div class="stats"><div class="stat"><b>' + st.k + '/7</b>quizzes</div><div class="stat"><b>' + (st.pct == null ? "–" : st.pct + "%") + "</b>average</div></div></div></div></div>";
+    h += '<div class="card hero" style="margin-top:14px"><div class="row">' + ring(st.done) + '<div class="grow"><div class="eyebrow">Cycle ' + S.cycle + '</div><div class="stats"><div class="stat"><b>' + st.k + '/7</b>quizzes</div><div class="stat"><b>' + (st.pct == null ? "–" : st.pct + "%") + "</b>average</div></div>" + (S.ceremony ? '<div class="small" style="margin-top:6px;color:#c9d2e3">Exemplification: ' + esc(fmtDate(S.ceremony, { weekday: "short", month: "short", day: "numeric", year: "numeric" })) + "</div>" : "") + "</div></div></div>";
     // The lesson / cycle card. On the two days before the ceremony (dt 2, 1) it is demoted to a smaller secondary card.
     let lessonCard = "", secondaryLesson = "";
     if (nd) {
@@ -136,17 +147,21 @@
     }
     // Night-of details still blank, in the last two days and on the day itself.
     const missing = K.NIGHT_FIELDS.filter((f) => !String(S.notes[f.id] || "").trim());
+    if (dt == null) {
+      h += dateCardHTML(false);
+      h += lessonCard;
+    } else {
     if (dt >= 0 && dt <= 2 && missing.length) {
       h += '<a class="card" href="#night" style="display:block;color:inherit;text-decoration:none;border-left:4px solid var(--gold)"><div class="row"><div class="grow"><b>' + missing.length + " of " + K.NIGHT_FIELDS.length + ' night-of details missing</b><br><span class="muted small">' + (dt === 0 ? "Fill them in before tonight" : "Ask your proposer today") + ": " + esc(missing.map((f) => f.label).join(", ")) + '</span></div><span class="chev" style="color:var(--muted);font-size:22px">›</span></div></a>';
     }
     if (dt < 0) {
-      h += '<div class="card"><div class="eyebrow">After your Exemplification</div><h2>Your first steps as a Knight</h2><ol class="n"><li>Get your membership card from the Financial Secretary. It can take a little time.</li><li>Find out when the next council meeting is, and plan to attend.</li><li>Try one Faith in Action event within 30 days.</li></ol><a class="btn" href="#plan">Review the lessons</a></div>';
+      h += '<div class="card"><div class="eyebrow">After your Exemplification</div><h2>Your first steps as a Knight</h2><ol class="n"><li>Get your membership card from the Financial Secretary. It can take a little time.</li><li>Find out when the next council meeting is, and plan to attend.</li><li>Try one Faith in Action event within 30 days.</li></ol><a class="btn" href="#plan">Review the lessons</a><p class="small muted" style="margin:12px 0 0">Thinking about the Fourth Degree later? <a href="https://sir-knight-prep-w776v.ondigitalocean.app" target="_blank" rel="noopener">Sir Knight Prep</a> is a 7-day study aid for the Exemplification of Patriotism.</p></div>';
       h += '<div class="card"><div class="eyebrow">Debrief</div><h3>How did it go?</h3><p class="muted small">A private note for yourself, saved on this phone and included in your backup.</p>' + noteField({ id: "debrief", label: "What matched the app? What surprised you? How long did it take?", ph: "Jot down what you remember while it is fresh" }) + '<p class="small muted" style="margin:8px 0 0">Notes save as you type.</p></div>';
     } else if (dt === 2) {
-      h += '<div class="card"><div class="eyebrow">Today’s focus · ' + esc(sched ? sched[2] : "Mock walkthrough") + '</div><h2>Run the mock walkthrough</h2><p class="muted">Do each action physically: stand when it says stand, raise your hand, say “I do” aloud.</p><a class="btn primary" href="#mock">Run the mock walkthrough</a></div>';
+      h += '<div class="card"><div class="eyebrow">Today’s focus · ' + esc(sched ? sched[1] : "Mock walkthrough") + '</div><h2>Run the mock walkthrough</h2><p class="muted">Do each action physically: stand when it says stand, raise your hand, say “I do” aloud.</p><a class="btn primary" href="#mock">Run the mock walkthrough</a></div>';
       h += secondaryLesson;
     } else if (dt === 1) {
-      h += '<div class="card"><div class="eyebrow">Today’s focus · ' + esc(sched ? sched[2] : "Night-of card") + '</div><h2>Read your Night-of card aloud</h2><p class="muted">Read it start to finish. Lay out clothes, and confirm time and place.</p><a class="btn primary" href="#night">Read your Night-of card aloud</a></div>';
+      h += '<div class="card"><div class="eyebrow">Today’s focus · ' + esc(sched ? sched[1] : "Night-of card") + '</div><h2>Read your Night-of card aloud</h2><p class="muted">Read it start to finish. Lay out clothes, and confirm time and place.</p><a class="btn primary" href="#night">Read your Night-of card aloud</a></div>';
       h += secondaryLesson;
     } else {
       if (dt === 0) {
@@ -155,12 +170,14 @@
         // The "After your Exemplification" checklist stays hidden until the day after.
         h += '<div class="card"><div class="eyebrow">Debrief</div><h3>How did it go?</h3><p class="muted">Back home tonight? Jot down how it went.</p><p class="muted small">A private note for yourself, saved on this phone and included in your backup.</p>' + noteField({ id: "debrief", label: "What matched the app? What surprised you? How long did it take?", ph: "Jot down what you remember while it is fresh" }) + '<p class="small muted" style="margin:8px 0 0">Notes save as you type.</p></div>';
       }
+      if (dt > 7) h += '<div class="card"><div class="eyebrow">Countdown</div><h3>Your 7-day plan starts ' + esc(fmtDate(isoPlus(S.ceremony, -6), { weekday: "long", month: "short", day: "numeric" })) + '</h3><p class="muted" style="margin:0">Until then, run practice cycles at your own pace. Each cycle reshuffles the quizzes.</p></div>';
       h += lessonCard;
     }
+    }
 
-    if (sched) h += '<div class="card"><div class="eyebrow">Today’s suggested pace</div><h3>' + esc(sched[2]) + '</h3><p class="muted" style="margin:0">' + esc(sched[3]) + '</p><a href="#more/calendar" class="small">See the whole week</a></div>';
+    if (sched) h += '<div class="card"><div class="eyebrow">Today’s suggested pace</div><h3>' + esc(sched[1]) + '</h3><p class="muted" style="margin:0">' + esc(sched[2]) + '</p><a href="#more/calendar" class="small">See the whole week</a></div>';
     const asked = Object.values(S.asked).filter(Boolean).length, askTotal = K.ASK.reduce((a, g) => a + g.q.length, 0);
-    h += '<div class="tiles"><a class="tile" href="#night"><span class="ic">🌙</span><b>Night-of card</b></a><a class="tile" href="#mock"><span class="ic">🚶</span><b>Mock walkthrough</b></a><a class="tile" href="#more/prayers"><span class="ic">📿</span><b>Prayers</b></a><a class="tile" href="#more/ask"><span class="ic">❓</span><b>Ask council · ' + asked + "/" + askTotal + '</b></a><a class="tile" href="#review"><span class="ic">🔁</span><b>Review my misses' + (openMisses().length ? " · " + openMisses().length : "") + "</b></a></div>";
+    h += '<div class="tiles"><a class="tile" href="#night"><span class="ic">🌙</span><b>Night-of card</b></a><a class="tile" href="#mock"><span class="ic">🚶</span><b>Mock walkthrough</b></a><a class="tile" href="#more/prayers"><span class="ic">📿</span><b>Prayers</b></a><a class="tile" href="#more/ask"><span class="ic">❓</span><b>Ask council · ' + asked + "/" + askTotal + '</b></a><a class="tile" href="#review"><span class="ic">🔁</span><b>Review my misses' + (openMisses().length ? " · " + openMisses().length : "") + '</b></a><a class="tile" href="#more/date"><span class="ic">📅</span><b>' + (S.ceremony ? "My date" : "Set my date") + "</b></a></div>";
     h += '<div class="callout small"><b>The short version:</b> the script gives you nothing to recite. Sign the Roll, listen, break a fiber, say “I do” four times with your right hand raised, receive a rosary and pin, pray along.</div>';
     if (!storageOk) h += '<p class="small" style="color:var(--bad)">This browser is blocking storage, so progress will not be kept. Open the app in Safari or Chrome (not a private window).</p>';
     return h;
@@ -176,7 +193,7 @@
     });
     h += "</ul></div>";
     h += '<button class="btn" data-act="newcycle">Start cycle ' + (S.cycle + 1) + '</button><p class="small muted" style="margin-top:8px">Starting a new cycle clears the day checklists and reshuffles every quiz. History and notes are kept.</p>';
-    h += '<div style="height:10px"></div><a class="btn ghost" href="#more/calendar">Calendar to Dec 15</a><div style="height:10px"></div><a class="btn ghost" href="#more/progress">Cycle history</a>';
+    h += '<div style="height:10px"></div><a class="btn ghost" href="#more/calendar">Your week</a><div style="height:10px"></div><a class="btn ghost" href="#more/progress">Cycle history</a>';
     return h;
   }
 
@@ -305,7 +322,7 @@
   }
 
   function vNight() {
-    let h = '<div class="eyebrow" style="margin-top:8px">Tue Dec 15, 2026 · evening</div><h1>Night-of card</h1><p class="muted">Everything for the evening on one screen. Fill in the four fields once your proposer answers. They save as you type.</p>';
+    let h = '<div class="eyebrow" style="margin-top:8px">' + (S.ceremony ? esc(fmtDate(S.ceremony)) + " · evening" : '<a href="#more/date">Set your Exemplification date</a>') + '</div><h1>Night-of card</h1><p class="muted">Everything for the evening on one screen. Fill in the four fields once your proposer answers. They save as you type.</p>';
     h += '<div class="card">' + K.NIGHT_FIELDS.map((f) => '<label class="f" for="nt-' + f.id + '">' + esc(f.label) + '</label><input type="text" id="nt-' + f.id + '" data-note="' + f.id + '" placeholder="' + esc(f.ph) + '" value="' + esc(S.notes[f.id] || "") + '">').join("") + "</div>";
     h += '<div class="card"><h2>The card</h2>' + K.CARD.map((r) => '<div class="kv"><b>' + esc(r[0]) + "</b><span>" + esc(r[1]) + "</span></div>").join("") + "</div>";
     h += '<div class="card"><h2>The four promises in brief</h2><p class="muted small">Stand, right hand raised, answer “I do” to each.</p><ol class="n">' + K.PROMISES.map((p) => "<li>" + esc(p) + "</li>").join("") + "</ol></div>";
@@ -346,7 +363,12 @@
     }
     if (sub === "calendar") {
       const t = todayISO();
-      return backbar("Calendar to Dec 15") + '<p class="muted">One full cycle is about three hours, so you can finish about three cycles by Monday evening. Day 7 is a rehearsal in practice cycles.</p><div class="card" style="padding:6px 14px"><ul class="list">' + K.SCHEDULE.map((s) => '<li class="' + (s[0] === t ? "today-row" : "") + '" style="border-radius:10px"><div class="item" style="cursor:default"><span class="dot' + (s[0] < t ? " done" : s[0] === t ? " next" : "") + '">' + s[1].split(" ")[2] + '</span><span class="grow"><b>' + esc(s[1]) + (s[0] === t ? " · today" : "") + "</b><br>" + esc(s[2]) + '<br><span class="muted small">' + esc(s[3]) + "</span></span></div></li>").join("") + "</ul></div>";
+      if (!S.ceremony) return backbar("Your week") + '<p class="muted">Set your Exemplification date and this page lays out the seven days before it.</p>' + dateCardHTML(true);
+      const rows = K.PACE.map((p) => [isoPlus(S.ceremony, p[0]), p[1], p[2]]);
+      return backbar("Your week") + '<p class="muted">One full cycle is about three hours, so you can finish about three cycles before the evening of your Exemplification. Day 7 is a rehearsal in practice cycles.</p><div class="card" style="padding:6px 14px"><ul class="list">' + rows.map((s) => '<li class="' + (s[0] === t ? "today-row" : "") + '" style="border-radius:10px"><div class="item" style="cursor:default"><span class="dot' + (s[0] < t ? " done" : s[0] === t ? " next" : "") + '">' + (+s[0].slice(8)) + '</span><span class="grow"><b>' + esc(fmtDate(s[0], { weekday: "short", month: "short", day: "numeric" })) + (s[0] === t ? " · today" : "") + "</b><br>" + esc(s[1]) + '<br><span class="muted small">' + esc(s[2]) + "</span></span></div></li>").join("") + '</ul></div><a class="btn ghost" href="#more/date">Change my date</a>';
+    }
+    if (sub === "date") {
+      return backbar("My Exemplification date") + dateCardHTML(false);
     }
     if (sub === "progress") {
       let rows = "";
@@ -359,7 +381,8 @@
     // menu
     const asked = Object.values(S.asked).filter(Boolean).length, askTotal = K.ASK.reduce((a, g) => a + g.q.length, 0);
     const items = [
-      ["#more/calendar", "📅", "Calendar to Dec 15", ""],
+      ["#more/date", "🗓️", "My Exemplification date", S.ceremony ? fmtDate(S.ceremony, { month: "short", day: "numeric", year: "numeric" }) : "Not set"],
+      ["#more/calendar", "📅", "Your week", ""],
       ["#more/progress", "📈", "Progress & history", "Cycle " + S.cycle],
       ["#mock", "🚶", "Mock walkthrough", ""],
       ["#more/prayers", "📿", "Prayers", ""],
@@ -451,12 +474,14 @@
     } else if (act === "newcycle-yes") {
       S.cycle += 1; S.mockStep = 0; save(); closeSheet(); toast("Cycle " + S.cycle + " started"); location.hash = "#today"; route();
     } else if (act === "reset") {
-      sheet('<h2>Reset everything?</h2><p class="muted">This clears every cycle, quiz result, note and the Night-of fields on this device. It cannot be undone.</p><button class="btn danger" data-act="reset-yes">Reset all</button><button class="btn ghost" data-act="close">Keep my progress</button>');
+      sheet('<h2>Reset everything?</h2><p class="muted">This clears every cycle, quiz result, note, your date and the Night-of fields on this device. It cannot be undone.</p><button class="btn danger" data-act="reset-yes">Reset all</button><button class="btn ghost" data-act="close">Keep my progress</button>');
     } else if (act === "reset-yes") {
       const theme = S.theme; S = blank(); S.theme = theme; save(); closeSheet(); toast("Progress reset"); location.hash = "#today"; route();
     } else if (act === "close") { closeSheet(); }
     else if (act === "mock") { S.mockStep = Math.max(0, Math.min(K.MOCK.length - 1, (S.mockStep || 0) + +b.dataset.d)); save(); route(); }
     else if (act === "mockdone") { S.checks[ck(S.cycle, 6, 1)] = true; S.mockStep = 0; save(); toast("Walkthrough complete"); location.hash = "#lesson/6"; }
+    else if (act === "setdate") { const v = (document.getElementById("cdate") || {}).value || ""; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { toast("Pick a date first"); return; } S.ceremony = v; save(); toast("Date saved"); route(); }
+    else if (act === "cleardate") { delete S.ceremony; save(); toast("Date cleared"); route(); }
     else if (act === "theme") { S.theme = b.dataset.t; save(); applyTheme(); route(); }
     else if (act === "timer") {
       let s = +b.dataset.sec; const el = document.getElementById("timer"); clearInterval(timerInt); b.textContent = "Running…";
