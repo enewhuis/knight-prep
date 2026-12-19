@@ -264,7 +264,7 @@
         "Add who invited you and one thing you hope to do with the council.",
         "Say it aloud three times, then shake an imaginary hand."],
       timer: 20,
-      notes: [{ id: "intro", label: "My 20-second introduction", ph: "I’m Eric… my parish is… I was invited by…" }],
+      notes: [{ id: "intro", label: "My 20-second introduction", ph: "My name is… my parish is… I was invited by…" }],
       checklist: ["Read the readings and officers table", "Wrote and said my introduction aloud", "Looked back at the Faith in Action program I picked on Day 3", "Quiz finished"]
     },
     {

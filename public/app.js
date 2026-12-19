@@ -170,7 +170,7 @@
         // The "After your Exemplification" checklist stays hidden until the day after.
         h += '<div class="card"><div class="eyebrow">Debrief</div><h3>How did it go?</h3><p class="muted">Back home tonight? Jot down how it went.</p><p class="muted small">A private note for yourself, saved on this phone and included in your backup.</p>' + noteField({ id: "debrief", label: "What matched the app? What surprised you? How long did it take?", ph: "Jot down what you remember while it is fresh" }) + '<p class="small muted" style="margin:8px 0 0">Notes save as you type.</p></div>';
       }
-      if (dt > 7) h += '<div class="card"><div class="eyebrow">Countdown</div><h3>Your 7-day plan starts ' + esc(fmtDate(isoPlus(S.ceremony, -6), { weekday: "long", month: "short", day: "numeric" })) + '</h3><p class="muted" style="margin:0">Until then, run practice cycles at your own pace. Each cycle reshuffles the quizzes.</p></div>';
+      if (dt > 6) h += '<div class="card"><div class="eyebrow">Countdown</div><h3>Your 7-day plan starts ' + esc(fmtDate(isoPlus(S.ceremony, -6), { weekday: "long", month: "short", day: "numeric" })) + '</h3><p class="muted" style="margin:0">Until then, run practice cycles at your own pace. Each cycle reshuffles the quizzes.</p></div>';
       h += lessonCard;
     }
     }
@@ -404,6 +404,26 @@
     return '<dl class="t">' + rows.map((g) => "<div><dt>" + esc(g[0]) + "</dt><dd>" + esc(g[1]) + "</dd></div>").join("") + "</dl>";
   }
 
+  // After answering, bring the feedback and Next button into view on phones (they often sit below the fold).
+  function revealQuizFeedback() {
+    const next = document.querySelector('[data-act="qnext"],[data-act="rnext"]'), fb = document.querySelector(".feedback");
+    if (!next && !fb) return;
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const behavior = reduce ? "auto" : "smooth";
+    requestAnimationFrame(() => {
+      const tabs = document.getElementById("tabs");
+      const limit = Math.min(window.innerHeight, tabs ? tabs.getBoundingClientRect().top : window.innerHeight) - 12; // keep clear of the fixed tab bar
+      const bottom = (next || fb).getBoundingClientRect().bottom;
+      if (bottom <= limit) return; // already fully visible
+      let delta = bottom - limit;
+      if (fb) {
+        const top = fb.getBoundingClientRect().top;
+        if (bottom - top > limit - 8) delta = top - 8; // long explanation: show its start
+      }
+      if (delta > 0) window.scrollBy({ top: delta, behavior });
+    });
+  }
+
   // ---------- router ----------
   let lastRoute = "";
   function route() {
@@ -452,7 +472,7 @@
       quiz.forEach((q, i) => { const a = S.answers[key + ":" + i]; if (a === undefined) all = false; else if (a === q.correct) r++; });
       if (all) { S.scores[S.cycle + ":" + n] = { r, t: quiz.length }; S.checks[ck(S.cycle, n, day(n).checklist.length - 1)] = true; }
       if (navigator.vibrate) navigator.vibrate(oi === quiz[qi].correct ? 15 : [30, 40, 30]);
-      save(); route();
+      save(); route(); revealQuizFeedback();
     } else if (act === "qnext") {
       const key = quizKey(+b.dataset.n); S.qpos[key] = (S.qpos[key] || 0) + 1; save(); route();
     } else if (act === "ranswer") {
@@ -462,7 +482,7 @@
       R.answers[qi] = oi;
       recordMiss(quiz[qi].q, oi === quiz[qi].correct);
       if (navigator.vibrate) navigator.vibrate(oi === quiz[qi].correct ? 15 : [30, 40, 30]);
-      save(); route();
+      save(); route(); revealQuizFeedback();
     } else if (act === "rnext") {
       if (S.review) { S.review.pos++; save(); } route();
     } else if (act === "review-start") {
