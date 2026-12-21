@@ -123,7 +123,7 @@
     let countdown;
     if (dt == null) countdown = "Prepare for your Exemplification";
     else if (dt > 1) countdown = dt + " days until your Exemplification";
-    else if (dt === 1) countdown = "Your Exemplification is tomorrow evening";
+    else if (dt === 1) countdown = "Your Exemplification is tomorrow";
     else if (dt === 0) countdown = "Today is your Exemplification";
     else countdown = "You have been exemplified. Welcome, brother.";
     const sched = dt == null ? null : (K.PACE.find((p) => p[0] === -dt) || null);
