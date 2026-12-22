@@ -152,7 +152,7 @@
       h += lessonCard;
     } else {
     if (dt >= 0 && dt <= 2 && missing.length) {
-      h += '<a class="card" href="#night" style="display:block;color:inherit;text-decoration:none;border-left:4px solid var(--gold)"><div class="row"><div class="grow"><b>' + missing.length + " of " + K.NIGHT_FIELDS.length + ' night-of details missing</b><br><span class="muted small">' + (dt === 0 ? "Fill them in before tonight" : "Ask your proposer today") + ": " + esc(missing.map((f) => f.label).join(", ")) + '</span></div><span class="chev" style="color:var(--muted);font-size:22px">›</span></div></a>';
+      h += '<a class="card" href="#night" style="display:block;color:inherit;text-decoration:none;border-left:4px solid var(--gold)"><div class="row"><div class="grow"><b>' + missing.length + " of " + K.NIGHT_FIELDS.length + ' night-of details missing</b><br><span class="muted small">' + (dt === 0 ? "Check them before you leave" : "Ask your proposer today") + ": " + esc(missing.map((f) => f.label).join(", ")) + '</span></div><span class="chev" style="color:var(--muted);font-size:22px">›</span></div></a>';
     }
     if (dt < 0) {
       h += '<div class="card"><div class="eyebrow">After your Exemplification</div><h2>Your first steps as a Knight</h2><ol class="n"><li>Get your membership card from the Financial Secretary. It can take a little time.</li><li>Find out when the next council meeting is, and plan to attend.</li><li>Try one Faith in Action event within 30 days.</li></ol><a class="btn" href="#plan">Review the lessons</a><p class="small muted" style="margin:12px 0 0">Thinking about the Fourth Degree later? <a href="https://sir-knight-prep-w776v.ondigitalocean.app" target="_blank" rel="noopener">Sir Knight Prep</a> is a 7-day study aid for the Exemplification of Patriotism.</p></div>';
@@ -165,10 +165,10 @@
       h += secondaryLesson;
     } else {
       if (dt === 0) {
-        h += '<div class="card"><div class="eyebrow">Tonight</div><h2>Open your Night-of card</h2><p class="muted">Time, place, what to wear, what you say. Everything in one screen.</p><a class="btn primary" href="#night">Open Night-of card</a></div>';
+        h += '<div class="card"><div class="eyebrow">Today</div><h2>Open your Night-of card</h2><p class="muted">Time, place, what to wear, what you say. Everything in one screen.</p><a class="btn primary" href="#night">Open Night-of card</a></div>';
         // Same debrief note (id "debrief") as the day after, so tonight's note is still there tomorrow.
         // The "After your Exemplification" checklist stays hidden until the day after.
-        h += '<div class="card"><div class="eyebrow">Debrief</div><h3>How did it go?</h3><p class="muted">Back home tonight? Jot down how it went.</p><p class="muted small">A private note for yourself, saved on this phone and included in your backup.</p>' + noteField({ id: "debrief", label: "What matched the app? What surprised you? How long did it take?", ph: "Jot down what you remember while it is fresh" }) + '<p class="small muted" style="margin:8px 0 0">Notes save as you type.</p></div>';
+        h += '<div class="card"><div class="eyebrow">Debrief</div><h3>How did it go?</h3><p class="muted">Back home? Jot down how it went.</p><p class="muted small">A private note for yourself, saved on this phone and included in your backup.</p>' + noteField({ id: "debrief", label: "What matched the app? What surprised you? How long did it take?", ph: "Jot down what you remember while it is fresh" }) + '<p class="small muted" style="margin:8px 0 0">Notes save as you type.</p></div>';
       }
       if (dt > 6) h += '<div class="card"><div class="eyebrow">Countdown</div><h3>Your 7-day plan starts ' + esc(fmtDate(isoPlus(S.ceremony, -6), { weekday: "long", month: "short", day: "numeric" })) + '</h3><p class="muted" style="margin:0">Until then, run practice cycles at your own pace. Each cycle reshuffles the quizzes.</p></div>';
       h += lessonCard;
@@ -322,7 +322,7 @@
   }
 
   function vNight() {
-    let h = '<div class="eyebrow" style="margin-top:8px">' + (S.ceremony ? esc(fmtDate(S.ceremony)) + " · evening" : '<a href="#more/date">Set your Exemplification date</a>') + '</div><h1>Night-of card</h1><p class="muted">Everything for the evening on one screen. Fill in the four fields once your proposer answers. They save as you type.</p>';
+    let h = '<div class="eyebrow" style="margin-top:8px">' + (S.ceremony ? esc(fmtDate(S.ceremony)) : '<a href="#more/date">Set your Exemplification date</a>') + '</div><h1>Night-of card</h1><p class="muted">Everything for the evening on one screen. Fill in the four fields once your proposer answers. They save as you type.</p>';
     h += '<div class="card">' + K.NIGHT_FIELDS.map((f) => '<label class="f" for="nt-' + f.id + '">' + esc(f.label) + '</label><input type="text" id="nt-' + f.id + '" data-note="' + f.id + '" placeholder="' + esc(f.ph) + '" value="' + esc(S.notes[f.id] || "") + '">').join("") + "</div>";
     h += '<div class="card"><h2>The card</h2>' + K.CARD.map((r) => '<div class="kv"><b>' + esc(r[0]) + "</b><span>" + esc(r[1]) + "</span></div>").join("") + "</div>";
     h += '<div class="card"><h2>The four promises in brief</h2><p class="muted small">Stand, right hand raised, answer “I do” to each.</p><ol class="n">' + K.PROMISES.map((p) => "<li>" + esc(p) + "</li>").join("") + "</ol></div>";
@@ -365,7 +365,7 @@
       const t = todayISO();
       if (!S.ceremony) return backbar("Your week") + '<p class="muted">Set your Exemplification date and this page lays out the seven days before it.</p>' + dateCardHTML(true);
       const rows = K.PACE.map((p) => [isoPlus(S.ceremony, p[0]), p[1], p[2]]);
-      return backbar("Your week") + '<p class="muted">One full cycle is about three hours, so you can finish about three cycles before the evening of your Exemplification. Day 7 is a rehearsal in practice cycles.</p><div class="card" style="padding:6px 14px"><ul class="list">' + rows.map((s) => '<li class="' + (s[0] === t ? "today-row" : "") + '" style="border-radius:10px"><div class="item" style="cursor:default"><span class="dot' + (s[0] < t ? " past" : s[0] === t ? " next" : "") + '">' + (+s[0].slice(8)) + '</span><span class="grow"><b>' + esc(fmtDate(s[0], { weekday: "short", month: "short", day: "numeric" })) + (s[0] === t ? " · today" : "") + "</b><br>" + esc(s[1]) + '<br><span class="muted small">' + esc(s[2]) + "</span></span></div></li>").join("") + '</ul></div><a class="btn ghost" href="#more/date">Change my date</a>';
+      return backbar("Your week") + '<p class="muted">One full cycle takes about three hours. Run as many cycles as you like before the countdown starts; Day 7 is a rehearsal in practice cycles.</p><div class="card" style="padding:6px 14px"><ul class="list">' + rows.map((s) => '<li class="' + (s[0] === t ? "today-row" : "") + '" style="border-radius:10px"><div class="item" style="cursor:default"><span class="dot' + (s[0] < t ? " past" : s[0] === t ? " next" : "") + '">' + (+s[0].slice(8)) + '</span><span class="grow"><b>' + esc(fmtDate(s[0], { weekday: "short", month: "short", day: "numeric" })) + (s[0] === t ? " · today" : "") + "</b><br>" + esc(s[1]) + '<br><span class="muted small">' + esc(s[2]) + "</span></span></div></li>").join("") + '</ul></div><a class="btn ghost" href="#more/date">Change my date</a>';
     }
     if (sub === "date") {
       return backbar("My Exemplification date") + dateCardHTML(false);

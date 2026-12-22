@@ -467,7 +467,7 @@
     [-3, "Cycle 3 · quick pass", "Skim readings, retake every quiz"],
     [-2, "Mock walkthrough", "Run Day 6’s walkthrough aloud"],
     [-1, "Night-of card aloud", "Lay out clothes; confirm time and place"],
-    [0, "Exemplification", "Day 7 for real, in the evening"]
+    [0, "Exemplification", "Day 7 for real"]
   ];
 
   const NIGHT_FIELDS = [
