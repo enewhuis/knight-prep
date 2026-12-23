@@ -322,7 +322,7 @@
   }
 
   function vNight() {
-    let h = '<div class="eyebrow" style="margin-top:8px">' + (S.ceremony ? esc(fmtDate(S.ceremony)) : '<a href="#more/date">Set your Exemplification date</a>') + '</div><h1>Night-of card</h1><p class="muted">Everything for the evening on one screen. Fill in the four fields once your proposer answers. They save as you type.</p>';
+    let h = '<div class="eyebrow" style="margin-top:8px">' + (S.ceremony ? esc(fmtDate(S.ceremony)) : '<a href="#more/date">Set your Exemplification date</a>') + '</div><h1>Night-of card</h1><p class="muted">Everything for the ceremony on one screen. Fill in the four fields once your proposer answers. They save as you type.</p>';
     h += '<div class="card">' + K.NIGHT_FIELDS.map((f) => '<label class="f" for="nt-' + f.id + '">' + esc(f.label) + '</label><input type="text" id="nt-' + f.id + '" data-note="' + f.id + '" placeholder="' + esc(f.ph) + '" value="' + esc(S.notes[f.id] || "") + '">').join("") + "</div>";
     h += '<div class="card"><h2>The card</h2>' + K.CARD.map((r) => '<div class="kv"><b>' + esc(r[0]) + "</b><span>" + esc(r[1]) + "</span></div>").join("") + "</div>";
     h += '<div class="card"><h2>The four promises in brief</h2><p class="muted small">Stand, right hand raised, answer “I do” to each.</p><ol class="n">' + K.PROMISES.map((p) => "<li>" + esc(p) + "</li>").join("") + "</ol></div>";
@@ -359,7 +359,7 @@
       return backbar("Sources") + '<p class="muted">Official Knights of Columbus documents unless noted. This is an independent study aid, not an official product of the Order. Ceremony content is paraphrased from public materials.</p><div class="card" style="padding:6px 16px"><ul class="list">' + K.SOURCES.map((s) => '<li><a class="item" href="' + esc(s[2]) + '" target="_blank" rel="noopener"><span class="grow"><b>' + esc(s[0]) + '</b><br><span class="muted small">' + esc(s[1]) + '</span></span><span class="chev">↗</span></a></li>').join("") + "</ul></div>";
     }
     if (sub === "prayers") {
-      return backbar("Prayers") + '<p class="muted">Nothing must be recited, but the evening opens and closes in prayer and you receive a rosary.</p><div class="card">' + K.PRAYERS.map((p) => "<h3>" + esc(p[0]) + "</h3><p>" + esc(p[1]) + "</p>").join("") + '</div><div class="card">' + renderBlock(day(6).reading[2]).replace('<div class="eyebrow">Read</div>', "") + "</div>";
+      return backbar("Prayers") + '<p class="muted">Nothing must be recited, but the ceremony opens and closes in prayer and you receive a rosary.</p><div class="card">' + K.PRAYERS.map((p) => "<h3>" + esc(p[0]) + "</h3><p>" + esc(p[1]) + "</p>").join("") + '</div><div class="card">' + renderBlock(day(6).reading[2]).replace('<div class="eyebrow">Read</div>', "") + "</div>";
     }
     if (sub === "calendar") {
       const t = todayISO();
@@ -428,6 +428,9 @@
   let lastRoute = "";
   function route() {
     const hash = (location.hash || "#today").slice(1);
+    // Stop a running practice timer only when the route actually changes away from the screen that started it
+    // (route() also re-renders the same screen after answers or checkbox changes, which must not stop it).
+    if (timerInt && hash !== timerHash) { clearInterval(timerInt); timerInt = undefined; }
     const parts = hash.split("/");
     let html = "", tab = parts[0];
     if (parts[0] === "lesson") { html = vLesson(+parts[1] || 1, parts[2] != null ? +parts[2] : null); tab = "plan"; }
@@ -457,7 +460,7 @@
     if (t.dataset.check) { S.checks[t.dataset.check] = t.checked; save(); route(); }
     if (t.dataset.ask) { S.asked[t.dataset.ask] = t.checked; save(); }
   });
-  let timerInt;
+  let timerInt, timerHash;
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]");
     if (!b) return;
@@ -505,6 +508,7 @@
     else if (act === "theme") { S.theme = b.dataset.t; save(); applyTheme(); route(); }
     else if (act === "timer") {
       let s = +b.dataset.sec; const el = document.getElementById("timer"); clearInterval(timerInt); b.textContent = "Running…";
+      timerHash = (location.hash || "#today").slice(1);
       timerInt = setInterval(() => { s--; if (el) el.textContent = s + "s"; if (s <= 0) { clearInterval(timerInt); if (el) el.textContent = "Time!"; b.textContent = "Run again"; if (navigator.vibrate) navigator.vibrate(200); } }, 1000);
     } else if (act === "export") {
       copy(JSON.stringify(S)).then(() => toast("Backup copied"));
@@ -513,8 +517,12 @@
     } else if (act === "import-yes") {
       try { const v = JSON.parse(document.getElementById("imp").value); S = Object.assign(blank(), v); save(); closeSheet(); applyTheme(); toast("Restored"); route(); } catch (err) { toast("That text is not a valid backup"); }
     } else if (act === "shareask") {
-      const text = "Questions about my Exemplification:\n" + K.ASK.map((g) => g.h + ":\n" + g.q.map((q) => "• " + q).join("\n")).join("\n\n");
-      if (navigator.share) navigator.share({ text }).catch(() => {}); else copy(text).then(() => toast("Questions copied"));
+      // Export only questions not yet ticked as answered; if every one is ticked, export all so the button still does something.
+      let groups = K.ASK.map((g, gi) => g.q.filter((q, qi) => !S.asked[gi + ":" + qi]).map((q) => "• " + q)).map((qs, gi) => qs.length ? K.ASK[gi].h + ":\n" + qs.join("\n") : "").filter(Boolean);
+      if (!groups.length) groups = K.ASK.map((g) => g.h + ":\n" + g.q.map((q) => "• " + q).join("\n"));
+      const text = "Questions about my Exemplification:\n" + groups.join("\n\n");
+      if (navigator.share) navigator.share({ text }).catch((err) => { if (err && err.name === "AbortError") return; copy(text).then(() => toast("Questions copied")); });
+      else copy(text).then(() => toast("Questions copied"));
     } else if (act === "install" && deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
   });
   function copy(text) { if (navigator.clipboard) return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text)); fallbackCopy(text); return Promise.resolve(); }
