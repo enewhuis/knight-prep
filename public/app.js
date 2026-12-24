@@ -274,6 +274,8 @@
     S.review = { id: (S.review ? S.review.id : 0) + 1, items, pos: 0, answers: {} };
     save();
   }
+  // A round is finished once pos has moved past its own questions (measured against the round's items, not the open misses, which shrink as they are cleared).
+  function reviewFinished() { const R = S.review; if (!R || !Array.isArray(R.items) || !R.items.length) return false; return (R.pos || 0) >= R.items.filter((t) => ALLQ[t]).length; }
   function vReview() {
     const open = openMisses(), R = reviewRound(), quiz = buildReview();
     let h = '<div class="topbar"><a class="iconbtn" href="#quiz" aria-label="Back to quizzes">‹</a><div class="grow"><div class="eyebrow">Quiz</div><h2 style="margin:0">Review my misses</h2></div></div>';
@@ -431,6 +433,10 @@
     // Stop a running practice timer only when the route actually changes away from the screen that started it
     // (route() also re-renders the same screen after answers or checkbox changes, which must not stop it).
     if (timerInt && hash !== timerHash) { clearInterval(timerInt); timerInt = undefined; }
+    // Leaving #review (or opening #review from another screen) after a review round has finished: drop that round so coming back shows the current
+    // misses summary (or "Nothing left to review") instead of the old result card. An unfinished round is kept,
+    // and re-renders while still on #review (same hash) keep showing the result card.
+    if (hash !== lastRoute && (lastRoute.split("/")[0] === "review" || (hash.split("/")[0] === "review" && lastRoute !== "")) && reviewFinished()) { S.review = { id: S.review.id || 0, items: [], pos: 0, answers: {} }; save(); }
     const parts = hash.split("/");
     let html = "", tab = parts[0];
     if (parts[0] === "lesson") { html = vLesson(+parts[1] || 1, parts[2] != null ? +parts[2] : null); tab = "plan"; }
@@ -477,7 +483,7 @@
       if (navigator.vibrate) navigator.vibrate(oi === quiz[qi].correct ? 15 : [30, 40, 30]);
       save(); route(); revealQuizFeedback();
     } else if (act === "qnext") {
-      const key = quizKey(+b.dataset.n); S.qpos[key] = (S.qpos[key] || 0) + 1; save(); route();
+      const key = quizKey(+b.dataset.n); S.qpos[key] = (S.qpos[key] || 0) + 1; save(); route(); window.scrollTo(0, 0);
     } else if (act === "ranswer") {
       const qi = +b.dataset.q, oi = +b.dataset.o, R = S.review;
       if (!R || R.answers[qi] !== undefined) return;
@@ -487,11 +493,11 @@
       if (navigator.vibrate) navigator.vibrate(oi === quiz[qi].correct ? 15 : [30, 40, 30]);
       save(); route(); revealQuizFeedback();
     } else if (act === "rnext") {
-      if (S.review) { S.review.pos++; save(); } route();
+      if (S.review) { S.review.pos++; save(); } route(); window.scrollTo(0, 0);
     } else if (act === "review-start") {
-      startReviewRound(); route();
+      startReviewRound(); route(); window.scrollTo(0, 0);
     } else if (act === "retake") {
-      const n = +b.dataset.n; S.retakes[S.cycle + ":" + n] = (S.retakes[S.cycle + ":" + n] || 0) + 1; save(); route();
+      const n = +b.dataset.n; S.retakes[S.cycle + ":" + n] = (S.retakes[S.cycle + ":" + n] || 0) + 1; save(); route(); window.scrollTo(0, 0);
     } else if (act === "newcycle") {
       sheet("<h2>Start cycle " + (S.cycle + 1) + '?</h2><p class="muted">Day checklists reset and every quiz reshuffles. Earlier cycles stay in your history and your notes are kept.</p><button class="btn primary" data-act="newcycle-yes">Start cycle ' + (S.cycle + 1) + '</button><button class="btn ghost" data-act="close">Keep going</button>');
     } else if (act === "newcycle-yes") {
@@ -501,7 +507,7 @@
     } else if (act === "reset-yes") {
       const theme = S.theme; S = blank(); S.theme = theme; save(); closeSheet(); toast("Progress reset"); location.hash = "#today"; route();
     } else if (act === "close") { closeSheet(); }
-    else if (act === "mock") { S.mockStep = Math.max(0, Math.min(K.MOCK.length - 1, (S.mockStep || 0) + +b.dataset.d)); save(); route(); }
+    else if (act === "mock") { S.mockStep = Math.max(0, Math.min(K.MOCK.length - 1, (S.mockStep || 0) + +b.dataset.d)); save(); route(); window.scrollTo(0, 0); }
     else if (act === "mockdone") { S.checks[ck(S.cycle, 6, 1)] = true; S.mockStep = 0; save(); toast("Walkthrough complete"); location.hash = "#lesson/6"; }
     else if (act === "setdate") { const v = (document.getElementById("cdate") || {}).value || ""; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { toast("Pick a date first"); return; } S.ceremony = v; save(); toast("Date saved"); route(); }
     else if (act === "cleardate") { delete S.ceremony; save(); toast("Date cleared"); route(); }
@@ -515,7 +521,7 @@
     } else if (act === "import") {
       sheet('<h2>Restore from backup</h2><textarea id="imp" placeholder="Paste the backup text"></textarea><button class="btn primary" data-act="import-yes">Restore</button><button class="btn ghost" data-act="close">Cancel</button>');
     } else if (act === "import-yes") {
-      try { const v = JSON.parse(document.getElementById("imp").value); S = Object.assign(blank(), v); save(); closeSheet(); applyTheme(); toast("Restored"); route(); } catch (err) { toast("That text is not a valid backup"); }
+      try { const v = JSON.parse(document.getElementById("imp").value); if (!(v && typeof v === "object" && !Array.isArray(v) && typeof v.v === "number")) { toast("That text is not a valid backup"); return; } S = Object.assign(blank(), v); if (!S.missesBackfilled) backfillMisses(); save(); closeSheet(); applyTheme(); toast("Restored"); route(); } catch (err) { toast("That text is not a valid backup"); }
     } else if (act === "shareask") {
       // Export only questions not yet ticked as answered; if every one is ticked, export all so the button still does something.
       let groups = K.ASK.map((g, gi) => g.q.filter((q, qi) => !S.asked[gi + ":" + qi]).map((q) => "• " + q)).map((qs, gi) => qs.length ? K.ASK[gi].h + ":\n" + qs.join("\n") : "").filter(Boolean);
@@ -541,7 +547,7 @@
       const n = +st.dataset.n, step = +st.dataset.step + dir, max = lessonCards(n).length - 1;
       if (step >= 0 && step <= max) location.hash = "#lesson/" + n + "/" + step;
     } else if (st.dataset.swipe === "mock") {
-      S.mockStep = Math.max(0, Math.min(K.MOCK.length - 1, (S.mockStep || 0) + dir)); save(); route();
+      S.mockStep = Math.max(0, Math.min(K.MOCK.length - 1, (S.mockStep || 0) + dir)); save(); route(); window.scrollTo(0, 0);
     }
   }, { passive: true });
 
