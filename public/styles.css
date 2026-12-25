@@ -39,6 +39,8 @@ a{color:var(--accent)}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:12px 18px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-weight:600;font-size:17px;line-height:1.2;text-decoration:none;cursor:pointer}
 .btn.primary{background:var(--gold);border-color:var(--gold);color:#1a1405}
 .btn.dark{background:var(--navy);border-color:var(--navy);color:#fff}
+:root[data-theme="dark"] .btn.dark{background:#1c2740;border-color:#33486e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.dark{background:#1c2740;border-color:#33486e}}
 .btn.ghost{background:transparent}
 .btn.danger{color:var(--bad);border-color:var(--bad)}
 .btn:disabled{opacity:.45}
@@ -143,6 +145,8 @@ textarea:focus,input:focus{outline:2px solid var(--accent);outline-offset:1px}
 @keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
 #sheet .panel .btn{margin-top:10px}
 .toast{position:fixed;left:50%;bottom:calc(var(--tabh) + var(--safe-b) + 16px);transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:999px;font-size:15px;z-index:30;box-shadow:var(--shadow)}
+:root[data-theme="dark"] .toast{background:#1c2740;border:1px solid #33486e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .toast{background:#1c2740;border:1px solid #33486e}}
 @media (min-width:700px){ main{padding-top:24px} h1{font-size:32px} }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 

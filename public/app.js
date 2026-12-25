@@ -248,7 +248,7 @@
       h += '<div class="card" style="text-align:center"><div class="eyebrow">Result</div><div class="bigscore">' + sc.r + "/" + sc.t + '</div><p class="muted">' + pct + "% · " + (pct >= 80 ? "Solid. You know this day." : "Review the explanations below, then retake.") + "</p></div>";
       h += '<div class="card"><h3>Review</h3>' + quiz.map((q, i) => { const a = S.answers[key + ":" + i]; const ok = a === q.correct; return '<div class="check" style="cursor:default"><span class="dot ' + (ok ? "done" : "") + '" style="' + (ok ? "" : "background:var(--bad);color:#fff") + '">' + (ok ? "✓" : "✗") + '</span><span><b>' + esc(q.q) + '</b><br><span class="small">' + esc(q.options[q.correct]) + "</span></span></div>"; }).join("") + "</div>";
       h += '<div class="btnrow"><button class="btn" data-act="retake" data-n="' + n + '">Retake (new questions)</button></div><div style="height:10px"></div>';
-      h += n < 7 ? '<a class="btn primary" href="#lesson/' + n + "/" + (lessonCards(n).length - 1) + '">Back to Day ' + n + " checklist</a>" : '<a class="btn primary" href="#today">Back to Today</a>';
+      h += n < 7 || !isDone(S.cycle, n) ? '<a class="btn primary" href="#lesson/' + n + "/" + (lessonCards(n).length - 1) + '">Back to Day ' + n + " checklist</a>" : '<a class="btn primary" href="#today">Back to Today</a>';
       return h;
     }
     const q = quiz[pos], a = S.answers[key + ":" + pos];
